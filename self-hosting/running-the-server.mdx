@@ -1,0 +1,119 @@
+---
+title: 'Run the DP Code server for self-hosting'
+description: 'Start the DP Code Node.js HTTP and WebSocket server from a built binary or from source, and configure port, host, and data directory.'
+keywords: ['self-hosting', 'server', 'startup', 'port', 'host', 'cli flags', 'data directory']
+---
+
+The DP Code server is a Node.js HTTP and WebSocket server that serves the web UI and brokers all communication between your browser and the AI coding agents. You can run it from a pre-built binary or directly from source. By default it listens on port **3773**.
+
+## Running options
+
+<Tabs>
+  <Tab title="Built binary">
+    Build the full monorepo first, then start the server:
+
+    ```bash
+    bun run build
+    node dist/index.js
+    ```
+
+    The built binary bundles the web UI alongside the server. Use this for production or remote-access deployments.
+  </Tab>
+  <Tab title="From source">
+    Start only the server process against a Vite dev server:
+
+    ```bash
+    bun run dev:server
+    ```
+
+    Or start both server and web together:
+
+    ```bash
+    bun run start
+    ```
+
+    <Note>
+      In source mode, set `VITE_DEV_SERVER_URL` (or `--dev-url`) so the server knows where to proxy web requests.
+    </Note>
+  </Tab>
+</Tabs>
+
+## CLI flags
+
+Every flag has a corresponding environment variable. CLI flags take precedence when both are set. See [Environment variables](/self-hosting/environment-variables) for the full mapping.
+
+<ParamField path="--port" type="number">
+  HTTP and WebSocket port. Defaults to `3773`, or the next available port in web mode if `3773` is already in use.
+</ParamField>
+
+<ParamField path="--host" type="string">
+  Interface to bind. Examples: `127.0.0.1` (loopback only), `0.0.0.0` (all IPv4 interfaces), a LAN IP, or a Tailnet IP. In **desktop** mode the default is `127.0.0.1`. In **web** mode the default is all interfaces.
+</ParamField>
+
+<ParamField path="--mode" type="string">
+  Runtime mode: `web` or `desktop`. Desktop mode sets loopback defaults and disables browser auto-open unless you override them.
+</ParamField>
+
+<ParamField path="--home-dir" type="string">
+  Base directory for all DP Code data. Equivalent to `T3CODE_HOME`. Defaults to `~/.dpcode`.
+</ParamField>
+
+<ParamField path="--auth-token" type="string">
+  Require this token for WebSocket connections. When set, clients must pass `?token=<token>` on the WebSocket URL. See [Authentication](/self-hosting/authentication).
+</ParamField>
+
+<ParamField path="--no-browser" type="boolean">
+  Disable automatic browser opening on startup. Useful for headless or remote deployments.
+</ParamField>
+
+<ParamField path="--dev-url" type="string">
+  URL of a running Vite dev server. The DP Code server proxies web requests to this URL instead of serving the built bundle. Equivalent to `VITE_DEV_SERVER_URL`.
+</ParamField>
+
+## Network binding
+
+The server resolves the bind address in this order:
+
+1. `--host` flag
+2. `T3CODE_HOST` environment variable
+3. `127.0.0.1` in desktop mode, all interfaces in web mode
+
+<Warning>
+  Before exposing the server outside localhost, always set `--auth-token`. See [Security recommendations](/self-hosting/authentication#security-recommendations).
+</Warning>
+
+## Data directory structure
+
+All persistent state lives under the base directory (default `~/.dpcode`). When `--dev-url` is set, data is isolated under a `dev/` subdirectory instead of `userdata/`.
+
+```
+~/.dpcode/
+├── userdata/
+│   ├── state.sqlite          # Thread, project, and session data
+│   ├── settings.json         # Server settings
+│   ├── keybindings.json      # Keybinding overrides
+│   ├── secrets/              # Encrypted provider credentials
+│   ├── attachments/          # File attachments
+│   └── logs/
+│       ├── server.log        # Server process log
+│       ├── provider/         # Provider event logs (opt-in)
+│       └── terminals/        # Terminal session logs
+└── worktrees/                # Git worktrees created by agents
+```
+
+Use `--home-dir` to move this directory, for example to isolate multiple server instances or to point at a shared network volume.
+
+## Remote access example
+
+To accept connections from other devices on your network:
+
+```bash
+TOKEN="$(openssl rand -hex 24)"
+node dist/index.js --host 0.0.0.0 --port 3773 --auth-token "$TOKEN" --no-browser
+```
+
+Then open `http://<your-machine-ip>:3773` from any device on the same network.
+
+<Tip>
+  For private network access without exposing a port to the internet, bind to your Tailscale IP: `--host "$(tailscale ip -4)"`.
+</Tip>

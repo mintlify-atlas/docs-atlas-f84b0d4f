@@ -1,0 +1,144 @@
+---
+title: "Projects and threads: organize your coding sessions"
+description: "Learn how DP Code organizes work into projects tied to a code directory and threads that hold AI agent conversations with full session history."
+keywords: ["projects", "threads", "sessions", "worktree", "approval", "sandbox", "slash commands"]
+---
+
+DP Code organizes your work into two concepts: **projects** and **threads**. A project maps to a directory on disk — your workspace root — and acts as a home for all the AI sessions you run against that codebase. A thread is a single conversation session with an AI agent: it holds your messages, the agent's replies, file checkpoints, and activity history.
+
+## Projects
+
+A project stores a title, a workspace root path, a default model selection, and a set of optional runnable scripts (like `test`, `build`, `lint`). When you open DP Code, you see all your projects in the sidebar. Each project contains one or more threads.
+
+### Create a project
+
+<Steps>
+  <Step title="Open the new project dialog">
+    Click the **+** icon in the sidebar, or use the **New project** action in the command palette.
+  </Step>
+  <Step title="Set a title and workspace root">
+    Enter a name for the project and select the root directory of your codebase. DP Code uses this path as the working directory for all agent sessions in the project.
+  </Step>
+  <Step title="Choose a default model (optional)">
+    Pick a provider and model that all new threads in this project will start with. You can override this per thread.
+  </Step>
+  <Step title="Save">
+    Click **Create project**. The project appears in the sidebar and is ready for threads.
+  </Step>
+</Steps>
+
+## Threads
+
+A thread is an individual session with an AI agent. Every thread belongs to a project and carries its own message history, agent session state, Git branch or worktree reference, and file checkpoints.
+
+### Thread environment modes
+
+When you create a thread you choose how it interacts with the filesystem:
+
+<Tabs>
+  <Tab title="Local">
+    The agent runs directly in the project's workspace root on the current branch. Changes made by the agent are immediately visible in your working tree. This is the default mode.
+  </Tab>
+  <Tab title="Worktree">
+    DP Code creates a separate [Git worktree](https://git-scm.com/docs/git-worktree) for the thread. The agent works in that isolated copy of the repository, so your main working tree is unaffected until you merge or review the changes.
+  </Tab>
+</Tabs>
+
+<Tip>
+  Use **worktree** mode when you want the agent to make sweeping changes without disturbing your current working tree, or when you are running two threads in parallel on the same project.
+</Tip>
+
+### Open a thread
+
+<Steps>
+  <Step title="Select a project">
+    Click a project in the sidebar to expand it and see its threads.
+  </Step>
+  <Step title="Create or resume a thread">
+    Click **New thread** to start a fresh session, or click an existing thread to resume it exactly where you left off — messages, checkpoints, and all.
+  </Step>
+  <Step title="Send a message">
+    Type in the composer at the bottom of the screen and press **Enter**. The agent starts a new turn and its response streams in above.
+  </Step>
+</Steps>
+
+### Thread lifecycle
+
+| State | What it means |
+|---|---|
+| `idle` | The thread has no active agent session. |
+| `starting` | A new agent session is being launched. |
+| `running` | The agent is processing a turn. |
+| `ready` | The session is live and waiting for the next message. |
+| `interrupted` | A turn was stopped before it completed. |
+| `stopped` | The session was stopped cleanly. |
+| `error` | The session encountered an unrecoverable error. |
+
+### Interrupting a turn
+
+Click **Stop** (or press the stop button in the toolbar) at any point while the agent is running to send an interrupt signal. The agent finishes its current atomic step and pauses, leaving the thread in an `interrupted` state. You can then review what happened, revert to a checkpoint, or send a new message.
+
+### Reverting to a checkpoint
+
+DP Code records a file checkpoint after each completed turn. To go back:
+
+<Steps>
+  <Step title="Open the thread's activity panel">
+    Click the **Activity** tab on the right side of the thread view.
+  </Step>
+  <Step title="Find the checkpoint you want">
+    Each completed turn shows a checkpoint badge with a list of changed files.
+  </Step>
+  <Step title="Revert">
+    Click **Revert to this checkpoint**. DP Code restores the files to their state at that turn and trims the subsequent turns from the conversation.
+  </Step>
+</Steps>
+
+<Warning>
+  Reverting removes all turns after the selected checkpoint from the thread's history. This cannot be undone. Export your thread or create a fork if you want to keep the later work.
+</Warning>
+
+### Compacting context
+
+When a thread's conversation grows very long, you can compact it to reduce the context sent to the model on each turn. Use the **Compact** option in the thread menu. Compaction is provider-dependent and not supported by all agents.
+
+## Approval policies
+
+Each thread can be configured with an approval policy that controls how much autonomy the agent has when it needs to run commands or make changes:
+
+<CardGroup cols={2}>
+  <Card title="untrusted" icon="lock">
+    Every command and file change requires explicit user approval before the agent can proceed.
+  </Card>
+  <Card title="on-failure" icon="triangle-exclamation">
+    The agent runs freely and only pauses to ask for approval when something goes wrong.
+  </Card>
+  <Card title="on-request" icon="hand">
+    The agent runs freely and only pauses when it explicitly decides a decision is needed.
+  </Card>
+  <Card title="never" icon="circle-check">
+    The agent never pauses for approvals — it has full autonomy for the session.
+  </Card>
+</CardGroup>
+
+## Sandbox modes
+
+Sandbox modes set the boundaries of what the agent is allowed to do on the filesystem:
+
+| Mode | What the agent can do |
+|---|---|
+| `read-only` | Read files only. No writes or command execution. |
+| `workspace-write` | Read and write files within the workspace root. |
+| `danger-full-access` | Unrestricted access to the entire filesystem and all shell commands. |
+
+<Warning>
+  `danger-full-access` gives the agent full shell access. Only use it in isolated environments or when you fully trust the task you are running.
+</Warning>
+
+## Slash commands in the composer
+
+Type `/` in the composer to open the slash-command palette. Available commands depend on the active provider. Common commands include context inclusion, memory management, and provider-specific plan or review actions.
+
+<Note>
+  The slash-command list is populated at runtime by asking the active provider which commands it supports. If the palette is empty, the provider binary may not be running yet.
+</Note>

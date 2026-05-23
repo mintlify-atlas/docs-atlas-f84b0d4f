@@ -1,0 +1,97 @@
+---
+title: 'Authenticate WebSocket connections to DP Code'
+description: 'Enable token-based authentication on the DP Code WebSocket endpoint to control which clients can connect to your self-hosted server.'
+keywords: ['authentication', 'auth token', 'websocket', 'self-hosting', 'security', 'T3CODE_AUTH_TOKEN']
+---
+
+DP Code supports optional token-based authentication for its WebSocket endpoint. When no token is configured, the server accepts all incoming connections. When a token is set, every WebSocket connection must present it or the server rejects the upgrade.
+
+Authentication is transport-level — it controls access to the WebSocket connection itself. It is not a user account system.
+
+## Enabling authentication
+
+Start the server with `--auth-token` or set the `T3CODE_AUTH_TOKEN` environment variable:
+
+<Tabs>
+  <Tab title="CLI flag">
+    ```bash
+    node dist/index.js --auth-token your-secret-token
+    ```
+  </Tab>
+  <Tab title="Environment variable">
+    ```bash
+    export T3CODE_AUTH_TOKEN=your-secret-token
+    node dist/index.js
+    ```
+  </Tab>
+</Tabs>
+
+Generate a strong random token with:
+
+```bash
+openssl rand -hex 24
+```
+
+<Warning>
+  Treat the auth token like a password. Do not commit it to source control or log it. The server deliberately omits the token value from its startup log.
+</Warning>
+
+## Connecting with a token
+
+Pass the token as a `token` query parameter on the WebSocket URL:
+
+```
+ws://localhost:3773/ws?token=your-secret-token
+```
+
+For a remote server over TLS:
+
+```
+wss://your-server.example.com/ws?token=your-secret-token
+```
+
+If the token is missing or does not match, the server rejects the WebSocket upgrade with an `AuthError` before the connection opens.
+
+## How it works
+
+<Steps>
+  <Step title="Server starts with a token configured">
+    You pass `--auth-token <token>` or set `T3CODE_AUTH_TOKEN`. The server stores the token in memory and marks authentication as required.
+  </Step>
+  <Step title="Client initiates a WebSocket upgrade">
+    The client connects to `/ws` and includes `?token=<token>` in the URL query string.
+  </Step>
+  <Step title="Server validates the token">
+    The server reads the `token` query parameter and compares it to the configured value. A mismatch results in an `AuthError` and the upgrade is rejected.
+  </Step>
+  <Step title="Connection opens">
+    On a valid token, the WebSocket upgrade completes and the server sends the `server.welcome` push event.
+  </Step>
+</Steps>
+
+## When no token is configured
+
+If you start the server without `--auth-token`, authentication is disabled and all WebSocket connections are accepted without credentials. This is the default behavior and is appropriate for local-only use.
+
+## Security recommendations
+
+<CardGroup cols={2}>
+  <Card title="Restrict the bind interface" icon="lock">
+    Use `--host 127.0.0.1` to accept connections from the local machine only. Combine with a reverse proxy (nginx, Caddy) when you need remote access over HTTPS/WSS.
+  </Card>
+  <Card title="Always set a token for remote access" icon="key">
+    Any time the server is reachable outside localhost, set `--auth-token` with a strong random value. Without it, anyone who can reach the port has full access to your agent sessions.
+  </Card>
+  <Card title="Use a trusted network" icon="shield-halved">
+    Prefer binding to a Tailscale or VPN IP rather than `0.0.0.0`. This limits the attack surface to devices on your private network.
+  </Card>
+  <Card title="Rotate the token when needed" icon="arrows-rotate">
+    Restart the server with a new `--auth-token` value to invalidate all existing connections. There is no token rotation API — a server restart is required.
+  </Card>
+</CardGroup>
+
+## Related
+
+- [Running the server](/self-hosting/running-the-server) — CLI flags and startup options
+- [Environment variables](/self-hosting/environment-variables) — `T3CODE_AUTH_TOKEN` and other variables
+- [WebSocket API overview](/reference/websocket-overview) — Protocol details and authentication flow

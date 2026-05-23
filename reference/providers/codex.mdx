@@ -1,0 +1,136 @@
+---
+title: "Codex provider reference for DP Code"
+description: "Configure the Codex provider in DP Code: binary path, home directory, model selection, reasoning effort, and approval policies."
+keywords: ["Codex", "provider", "DP Code", "codex app-server", "JSON-RPC", "model selection"]
+---
+
+Codex is the default provider in DP Code. When you start a session with the `codex` provider, DP Code launches `codex app-server` as a subprocess and communicates with it using JSON-RPC over stdio. All agent output is streamed to the browser through the DP Code WebSocket server.
+
+## Prerequisites
+
+Before you can use the Codex provider, you need the Codex CLI installed and authorized on the machine running the DP Code server.
+
+<Steps>
+  <Step title="Install Codex CLI">
+    Follow the installation instructions in the [Codex repository](https://github.com/openai/codex) for your platform.
+
+    ```bash
+    npm i -g @openai/codex
+    ```
+  </Step>
+  <Step title="Authorize Codex">
+    Run `codex` at least once in a terminal to complete the login flow and confirm your account is active.
+
+    ```bash
+    codex
+    ```
+  </Step>
+  <Step title="Verify the binary is on your PATH">
+    DP Code resolves the `codex` binary from your shell `PATH` by default. Confirm it is reachable:
+
+    ```bash
+    codex --version
+    ```
+
+    If the binary is not on `PATH`, set `binaryPath` in your provider settings to the absolute path of the executable.
+  </Step>
+</Steps>
+
+## Settings
+
+Configure the Codex provider under `providers.codex` in your DP Code server settings.
+
+<ParamField path="providers.codex.binaryPath" type="string" default="codex">
+  Path to the `codex` executable. Accepts a bare binary name resolved from `PATH` or an absolute path. Leave empty to use the default `"codex"`.
+</ParamField>
+
+<ParamField path="providers.codex.homePath" type="string" default="">
+  Override the Codex home directory (equivalent to setting `CODEX_HOME`). When set, DP Code uses this path for Codex configuration and state instead of the default location. Leave empty to use Codex's standard home directory.
+</ParamField>
+
+<ParamField path="providers.codex.customModels" type="string[]" default="[]">
+  List of additional model slugs to make available in the model picker alongside the built-in options. Each entry must be a non-empty string with a maximum of 256 characters.
+</ParamField>
+
+<ParamField path="providers.codex.enabled" type="boolean" default="true">
+  Set to `false` to disable the Codex provider entirely. Existing sessions are not affected until you reload.
+</ParamField>
+
+## Model selection
+
+The following models are available by default. DP Code selects `gpt-5.5` when no model is specified.
+
+| Model slug | Display name | Default reasoning effort |
+| --- | --- | --- |
+| `gpt-5.5` | GPT-5.5 | Medium |
+| `gpt-5.4` | GPT-5.4 | High |
+| `gpt-5.4-mini` | GPT-5.4 Mini | High |
+| `gpt-5.3-codex` | GPT-5.3 Codex | High |
+| `gpt-5.3-codex-spark` | GPT-5.3 Codex Spark | High |
+| `gpt-5.2-codex` | GPT-5.2 Codex | High |
+| `gpt-5.2` | GPT-5.2 | High |
+
+You can also add custom model slugs using `customModels` if you have access to early-access or private models.
+
+### Model aliases
+
+DP Code accepts short aliases in addition to canonical slugs:
+
+| Alias | Resolves to |
+| --- | --- |
+| `5.5` | `gpt-5.5` |
+| `5.4` | `gpt-5.4` |
+| `5.3` | `gpt-5.3-codex` |
+| `gpt-5.3` | `gpt-5.3-codex` |
+| `5.3-spark` | `gpt-5.3-codex-spark` |
+
+### Reasoning effort options
+
+All Codex models support the following reasoning effort levels. You set this per turn in the model options UI.
+
+| Value | Label |
+| --- | --- |
+| `low` | Low |
+| `medium` | Medium |
+| `high` | High |
+| `xhigh` | Extra High |
+
+`gpt-5.5` defaults to `medium`. All other models default to `high`.
+
+### Fast mode
+
+Models based on the GPT-5 family support **fast mode**, which reduces latency at the cost of response depth. Toggle it in the model options panel.
+
+## Approval policies and sandbox modes
+
+DP Code maps its two runtime modes to Codex approval and sandbox settings automatically.
+
+| DP Code runtime mode | Codex approval policy | Codex sandbox |
+| --- | --- | --- |
+| `approval-required` | `untrusted` | `read-only` |
+| `full-access` | `never` | `danger-full-access` |
+
+<Warning>
+  `full-access` mode gives Codex unrestricted write access to your filesystem and network. Use it only in trusted, isolated environments.
+</Warning>
+
+## How the session works
+
+When you open a thread with the Codex provider, DP Code:
+
+1. Spawns `codex app-server` as a subprocess with JSON-RPC over stdio.
+2. Sends an `initialize` request to negotiate capabilities.
+3. Opens or resumes a Codex thread with `thread/start` or `thread/resume`.
+4. Forwards each user message as a `turn/start` JSON-RPC request.
+5. Streams events back to your browser over the DP Code WebSocket connection.
+
+If a thread cannot be resumed (for example, after a Codex state database change), DP Code falls back to starting a fresh thread automatically.
+
+<CardGroup cols={2}>
+  <Card title="Codex repository" icon="github" href="https://github.com/openai/codex">
+    Source code, releases, and installation instructions for the Codex CLI.
+  </Card>
+  <Card title="Codex app-server docs" icon="book" href="https://developers.openai.com/codex/sdk/#app-server">
+    Official documentation for the Codex app-server JSON-RPC protocol.
+  </Card>
+</CardGroup>

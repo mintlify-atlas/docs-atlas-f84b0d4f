@@ -1,0 +1,97 @@
+---
+title: "Git integration: branches, worktrees, diffs, and PRs"
+description: "DP Code surfaces Git status, branch management, worktree creation, diff viewing, stash operations, and stacked pull request workflows directly in the UI."
+keywords: ["git", "branches", "worktree", "diff", "pull request", "stacked PR", "stash", "git integration"]
+---
+
+DP Code surfaces Git operations directly inside every thread, so you can review changes, manage branches, and ship pull requests without switching to a separate terminal or GUI tool. Git actions are available in the thread's toolbar and context panel and work on the thread's active working directory — whether that is your main workspace root or a dedicated worktree.
+
+## Git status
+
+DP Code shows a live Git status for each thread, including:
+
+- The active branch name
+- Whether the working tree has uncommitted changes, and a file-level breakdown of insertions and deletions
+- Whether the branch has an upstream remote, and how many commits it is ahead or behind
+- The open pull request associated with the current branch, if any
+
+The status view has two parts that update independently: local working tree changes refresh immediately, and the remote (ahead/behind, PR) check runs in the background.
+
+## Branch management
+
+You can perform the following branch operations from inside a thread:
+
+| Operation | Description |
+|---|---|
+| **List branches** | See all local and remote branches for the project, with a flag indicating which is current and whether any branch has a linked worktree. |
+| **Create branch** | Create a new branch from the current HEAD. Optionally publish it to the remote immediately. |
+| **Checkout** | Switch the working directory to a different branch. |
+| **Stash and checkout** | Stash uncommitted changes and check out a different branch in one step. |
+| **Pull** | Pull the latest changes from the upstream remote for the current branch. |
+
+## Worktree management
+
+Worktrees let you check out multiple branches of the same repository simultaneously. DP Code creates and manages worktrees automatically when you use **worktree** thread mode, and you can also create them manually.
+
+| Operation | Description |
+|---|---|
+| **Create worktree** | Check out an existing or new branch into a new worktree directory. |
+| **Create detached worktree** | Check out a specific Git ref (commit SHA, tag) into a detached worktree without creating a branch. |
+| **Remove worktree** | Delete a worktree directory and deregister it from Git. Pass `force: true` to remove even if the worktree has uncommitted changes. |
+
+<Warning>
+  Removing a worktree with `force` permanently discards uncommitted changes in that worktree. Make sure you have committed or stashed any work you want to keep before removing.
+</Warning>
+
+## Diff viewer
+
+DP Code includes a built-in diff viewer that lets you inspect exactly what changed and when.
+
+<Tabs>
+  <Tab title="Working tree diff">
+    Shows all changes currently in the working tree — staged, unstaged, or combined — for the thread's active directory. Use the **scope** selector to switch between `workingTree`, `unstaged`, `staged`, and `branch` views.
+  </Tab>
+  <Tab title="Turn diff">
+    Shows only the files changed during a single agent turn. Each completed turn records a checkpoint; opening a turn diff reveals exactly what the agent wrote, modified, or deleted in that step.
+  </Tab>
+  <Tab title="Full thread diff">
+    Shows the cumulative diff across all turns in the thread — the net result of everything the agent has done since the thread started.
+  </Tab>
+</Tabs>
+
+## Stash operations
+
+| Operation | Description |
+|---|---|
+| **Stash info** | Read the current stash entry — branch, stash ref, message, and list of stashed files. |
+| **Stash and checkout** | Stash the working tree and switch branches atomically. |
+| **Stash drop** | Discard the stash entry for the working directory. |
+
+## Stacked PR workflow
+
+DP Code can run a multi-step Git action sequence in a single command. The `gitRunStackedAction` operation chains any combination of the following phases:
+
+<Steps>
+  <Step title="commit">
+    Stages and commits changes with an AI-generated or user-supplied commit message. Skipped automatically if there are no changes.
+  </Step>
+  <Step title="push">
+    Pushes the branch to the remote. Sets up tracking if the upstream branch does not exist yet.
+  </Step>
+  <Step title="create_pr">
+    Opens a pull request using the GitHub CLI, targeting the repository's default branch unless overridden.
+  </Step>
+</Steps>
+
+Shortcut actions combine multiple phases: `commit_push` runs commit and push together; `commit_push_pr` runs all three in sequence. Progress events stream in real time as each phase starts and finishes, including any pre-commit or pre-push hook output.
+
+## Pull request integration
+
+When a thread has an associated pull request, DP Code surfaces it in the thread header. From the PR panel you can:
+
+- **Resolve a PR**: look up a PR by number or URL and inspect its branch and base information.
+- **Prepare a PR thread**: resolve a PR and configure a new thread that checks out the PR's branch (local or worktree mode), ready to continue work on it with an AI agent.
+
+## Git handoff between threads
+
+When you switch a thread between local and worktree environment modes, DP Code performs a **Git handoff**: it transfers the current working tree state to the new environment, resolving branch and worktree references automatically. The handoff result tells you whether changes were transferred cleanly and whether any conflicts were detected.

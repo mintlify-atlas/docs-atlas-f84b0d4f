@@ -1,0 +1,127 @@
+{
+  "projectType": "saas",
+  "projectName": "DP Code",
+  "projectDescription": "A minimal web and desktop GUI for interacting with AI coding agents like Claude Code, Codex, Gemini, Kilo, and OpenCode.",
+  "theme": "luma",
+  "primaryColor": "#7c8487",
+  "lightColor": "#09090a",
+  "darkColor": "#c2c0c2",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/projects-and-threads",
+              "features/providers",
+              "features/terminal",
+              "features/git-integration",
+              "features/split-view"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/settings",
+              "configuration/keybindings",
+              "configuration/providers"
+            ]
+          },
+          {
+            "group": "Desktop App",
+            "pages": [
+              "desktop/overview",
+              "desktop/auto-updates"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "WebSocket API",
+            "pages": [
+              "reference/websocket-overview",
+              "reference/orchestration",
+              "reference/git-methods",
+              "reference/terminal-methods",
+              "reference/server-methods"
+            ]
+          },
+          {
+            "group": "Providers",
+            "pages": [
+              "reference/providers/codex",
+              "reference/providers/claude",
+              "reference/providers/gemini",
+              "reference/providers/opencode",
+              "reference/providers/others"
+            ]
+          },
+          {
+            "group": "Self-Hosting",
+            "pages": [
+              "self-hosting/running-the-server",
+              "self-hosting/environment-variables",
+              "self-hosting/authentication"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-provider AI agent support (Codex, Claude Code, Gemini, Grok, Kilo, OpenCode, Cursor)",
+    "Real-time WebSocket-based session management and event streaming",
+    "Built-in terminal with split panes and project-scoped sessions",
+    "Git integration: branch management, worktrees, diffs, and stacked PR workflows",
+    "Cross-platform desktop app (macOS, Linux, Windows) via Electron",
+    "Project and thread management with persistent SQLite state",
+    "Approval policies and sandbox modes for AI agent actions",
+    "Customizable keybindings and per-provider settings",
+    "Voice transcription support",
+    "Slash commands and agent mentions in the composer"
+  ],
+  "publicApiSurface": [
+    "WebSocket RPC endpoint: GET /ws",
+    "orchestration.dispatchCommand",
+    "orchestration.getSnapshot",
+    "orchestration.getShellSnapshot",
+    "orchestration.subscribeShell",
+    "orchestration.subscribeThread",
+    "orchestration.getTurnDiff",
+    "orchestration.getFullThreadDiff",
+    "orchestration.importThread",
+    "orchestration.repairState",
+    "orchestration.replayEvents",
+    "git.status / gitStatus",
+    "git.pull / gitPull",
+    "git.listBranches / gitListBranches",
+    "git.createWorktree / gitCreateWorktree",
+    "git.runStackedAction / gitRunStackedAction",
+    "git.resolvePullRequest / gitResolvePullRequest",
+    "terminal.open / terminalOpen",
+    "terminal.write / terminalWrite",
+    "terminal.resize / terminalResize",
+    "terminal.subscribeEvents / subscribeTerminalEvents",
+    "server.getConfig / serverGetConfig",
+    "server.getSettings / serverGetSettings",
+    "server.updateSettings / serverUpdateSettings",
+    "server.refreshProviders / serverRefreshProviders",
+    "server.getDiagnostics / serverGetDiagnostics",
+    "provider.listModels / providerListModels",
+    "provider.listAgents / providerListAgents",
+    "provider.compactThread / providerCompactThread"
+  ]
+}

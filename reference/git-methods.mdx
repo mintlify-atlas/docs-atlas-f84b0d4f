@@ -1,0 +1,585 @@
+---
+title: 'Git WebSocket methods in DP Code'
+description: 'Reference for all git.* WebSocket RPC methods — status, branches, worktrees, stash, pull requests, diff summary, and streaming commit/push/PR actions.'
+keywords: ['git', 'websocket', 'rpc', 'branches', 'worktrees', 'stash', 'pull request', 'diff', 'commit', 'push']
+---
+
+The git methods expose a full set of repository operations over the [WebSocket API](/reference/websocket-overview). All methods use the `git.*` namespace and follow the same request/response format. Most git methods require a `cwd` field that identifies the repository to operate on.
+
+---
+
+## git.status
+
+Retrieve the current status of a git repository, including the working tree, upstream tracking, and associated pull request.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required>
+  Absolute path to the repository working directory.
+</ParamField>
+
+### Response
+
+<ResponseField name="branch" type="string | null" required>
+  Current branch name, or `null` if the repository is in detached HEAD state.
+</ResponseField>
+
+<ResponseField name="hasWorkingTreeChanges" type="boolean" required>
+  Whether there are uncommitted changes.
+</ResponseField>
+
+<ResponseField name="workingTree" type="object" required>
+  <Expandable title="fields">
+    <ResponseField name="files" type="object[]" required>
+      List of changed files, each with `path`, `insertions`, and `deletions`.
+    </ResponseField>
+    <ResponseField name="insertions" type="number" required>Total insertions across all files.</ResponseField>
+    <ResponseField name="deletions" type="number" required>Total deletions across all files.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="hasUpstream" type="boolean" required>
+  Whether the current branch has a remote tracking branch.
+</ResponseField>
+
+<ResponseField name="upstreamBranch" type="string | null" required>
+  Name of the remote tracking branch, e.g. `"origin/main"`.
+</ResponseField>
+
+<ResponseField name="aheadCount" type="number" required>
+  Number of local commits not yet pushed to upstream.
+</ResponseField>
+
+<ResponseField name="behindCount" type="number" required>
+  Number of upstream commits not yet pulled locally.
+</ResponseField>
+
+<ResponseField name="pr" type="object | null" required>
+  Associated pull request, if any.
+  <Expandable title="PR fields">
+    <ResponseField name="number" type="number" required />
+    <ResponseField name="title" type="string" required />
+    <ResponseField name="url" type="string" required />
+    <ResponseField name="baseBranch" type="string" required />
+    <ResponseField name="headBranch" type="string" required />
+    <ResponseField name="state" type='"open" | "closed" | "merged"' required />
+  </Expandable>
+</ResponseField>
+
+---
+
+## git.readWorkingTreeDiff
+
+Read the raw unified diff for the current working tree.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required>
+  Absolute path to the repository.
+</ParamField>
+
+<ParamField body="scope" type="string" default='"workingTree"'>
+  Which diff to read. One of: `"workingTree"` (all unstaged + staged), `"unstaged"`, `"staged"`, `"branch"`.
+</ParamField>
+
+### Response
+
+<ResponseField name="patch" type="string" required>
+  Unified diff string.
+</ResponseField>
+
+---
+
+## git.summarizeDiff
+
+Generate a natural-language summary of a diff patch using an AI text-generation model.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+<ParamField body="patch" type="string" required>
+  The unified diff patch to summarize.
+</ParamField>
+
+<ParamField body="textGenerationModel" type="string" default='"codex-mini-latest"'>
+  Model to use for summarization.
+</ParamField>
+
+<ParamField body="codexHomePath" type="string">
+  Optional override for the Codex home path.
+</ParamField>
+
+<ParamField body="providerOptions" type="object">
+  Optional per-provider start options.
+</ParamField>
+
+### Response
+
+<ResponseField name="summary" type="string" required>
+  AI-generated summary of the diff.
+</ResponseField>
+
+---
+
+## git.pull
+
+Pull the latest changes from the remote tracking branch.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+### Response
+
+<ResponseField name="status" type='"pulled" | "skipped_up_to_date"' required>
+  Whether a pull was performed or the branch was already up to date.
+</ResponseField>
+
+<ResponseField name="branch" type="string" required>
+  Current branch name after the pull.
+</ResponseField>
+
+<ResponseField name="upstreamBranch" type="string | null" required>
+  Remote tracking branch, if any.
+</ResponseField>
+
+---
+
+## git.listBranches
+
+List all local and remote branches in a repository.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+### Response
+
+<ResponseField name="branches" type="object[]" required>
+  <Expandable title="branch fields">
+    <ResponseField name="name" type="string" required />
+    <ResponseField name="isRemote" type="boolean">Whether this is a remote-tracking branch.</ResponseField>
+    <ResponseField name="remoteName" type="string">Remote name (e.g. `"origin"`).</ResponseField>
+    <ResponseField name="current" type="boolean" required>Whether this is the currently checked-out branch.</ResponseField>
+    <ResponseField name="isDefault" type="boolean" required>Whether this is the repository's default branch.</ResponseField>
+    <ResponseField name="worktreePath" type="string | null" required>Path of the worktree this branch is checked out in, if any.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="isRepo" type="boolean" required>
+  Whether the directory is inside a git repository.
+</ResponseField>
+
+<ResponseField name="hasOriginRemote" type="boolean" required>
+  Whether an `origin` remote is configured.
+</ResponseField>
+
+---
+
+## git.createBranch
+
+Create a new branch, optionally publishing it to the remote.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+<ParamField body="branch" type="string" required>
+  Name of the branch to create.
+</ParamField>
+
+<ParamField body="publish" type="boolean">
+  If `true`, push the new branch to the remote immediately.
+</ParamField>
+
+### Response
+
+Returns void on success.
+
+---
+
+## git.checkout
+
+Checkout an existing branch.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+<ParamField body="branch" type="string" required>
+  Branch name to checkout.
+</ParamField>
+
+### Response
+
+Returns void on success.
+
+---
+
+## git.stashAndCheckout
+
+Stash any working-tree changes and then checkout a different branch.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+<ParamField body="branch" type="string" required>
+  Branch name to checkout after stashing.
+</ParamField>
+
+### Response
+
+Returns void on success.
+
+---
+
+## git.stashDrop
+
+Drop the most recent stash entry.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+### Response
+
+Returns void on success.
+
+---
+
+## git.stashInfo
+
+Retrieve information about the most recent stash entry.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+### Response
+
+<ResponseField name="cwd" type="string" required />
+<ResponseField name="branch" type="string | null" required>Branch the stash was created from.</ResponseField>
+<ResponseField name="stashRef" type="string" required>Stash reference, e.g. `"stash@{0}"`.</ResponseField>
+<ResponseField name="message" type="string" required>Stash message.</ResponseField>
+<ResponseField name="files" type="string[]" required>List of file paths included in the stash.</ResponseField>
+
+---
+
+## git.createWorktree
+
+Create a linked worktree for an existing branch.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+<ParamField body="branch" type="string" required>
+  Branch to check out in the new worktree.
+</ParamField>
+
+<ParamField body="newBranch" type="string">
+  If provided, create a new branch with this name in the worktree.
+</ParamField>
+
+<ParamField body="path" type="string | null" required>
+  Path where the worktree should be created, or `null` for an auto-generated path.
+</ParamField>
+
+### Response
+
+<ResponseField name="worktree" type="object" required>
+  <Expandable title="fields">
+    <ResponseField name="path" type="string" required>Absolute path to the worktree.</ResponseField>
+    <ResponseField name="branch" type="string" required>Branch checked out in the worktree.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## git.createDetachedWorktree
+
+Create a linked worktree in detached HEAD state at a specific ref.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+<ParamField body="ref" type="string" required>
+  Commit SHA, tag, or other git ref to checkout.
+</ParamField>
+
+<ParamField body="path" type="string | null" required>
+  Destination path, or `null` for auto-generated.
+</ParamField>
+
+### Response
+
+<ResponseField name="worktree" type="object" required>
+  <Expandable title="fields">
+    <ResponseField name="path" type="string" required />
+    <ResponseField name="ref" type="string" required>The resolved ref.</ResponseField>
+    <ResponseField name="branch" type="string | null" required>Branch name if one was created, otherwise `null`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## git.removeWorktree
+
+Remove a linked worktree.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+<ParamField body="path" type="string" required>
+  Absolute path of the worktree to remove.
+</ParamField>
+
+<ParamField body="force" type="boolean">
+  Force removal even if the worktree has uncommitted changes.
+</ParamField>
+
+### Response
+
+Returns void on success.
+
+---
+
+## git.runStackedAction
+
+**Streaming.** Run a stacked git action (commit, push, create PR, or combinations). Progress events are streamed as the action proceeds through phases. The server also pushes events on the `git.actionProgress` channel.
+
+### Parameters
+
+<ParamField body="actionId" type="string" required>
+  Unique identifier for this action. Used to correlate progress events.
+</ParamField>
+
+<ParamField body="cwd" type="string" required />
+
+<ParamField body="action" type="string" required>
+  One of: `"commit"`, `"push"`, `"create_pr"`, `"commit_push"`, `"commit_push_pr"`.
+</ParamField>
+
+<ParamField body="commitMessage" type="string">
+  Commit message. Max 10,000 characters. Required when the action includes a commit step.
+</ParamField>
+
+<ParamField body="featureBranch" type="boolean">
+  Whether to create a feature branch for the commit.
+</ParamField>
+
+<ParamField body="filePaths" type="string[]">
+  Specific file paths to stage. If omitted, all changes are staged.
+</ParamField>
+
+<ParamField body="textGenerationModel" type="string" default='"codex-mini-latest"'>
+  Model to use if AI-assisted commit message generation is triggered.
+</ParamField>
+
+<ParamField body="codexHomePath" type="string">
+  Optional Codex home path override.
+</ParamField>
+
+<ParamField body="providerOptions" type="object">
+  Optional per-provider start options.
+</ParamField>
+
+### Stream items (`GitActionProgressEvent`)
+
+Each streamed item has a `kind` field:
+
+| `kind` | Additional fields |
+|---|---|
+| `action_started` | `phases: string[]` — list of phases that will run |
+| `phase_started` | `phase`, `label` |
+| `hook_started` | `hookName` |
+| `hook_output` | `hookName`, `stream: "stdout" \| "stderr"`, `text` |
+| `hook_finished` | `hookName`, `exitCode`, `durationMs` |
+| `action_finished` | `result` — final `GitRunStackedActionResult` |
+| `action_failed` | `phase`, `message` |
+
+All items also carry `actionId`, `cwd`, and `action`.
+
+### Final result (`action_finished`)
+
+<ResponseField name="result" type="object" required>
+  <Expandable title="fields">
+    <ResponseField name="action" type="string" required />
+    <ResponseField name="branch" type="object" required>
+      `{ status: "created" | "skipped_not_requested", name? }`
+    </ResponseField>
+    <ResponseField name="commit" type="object" required>
+      `{ status: "created" | "skipped_no_changes" | "skipped_not_requested", commitSha?, subject? }`
+    </ResponseField>
+    <ResponseField name="push" type="object" required>
+      `{ status: "pushed" | "skipped_not_requested" | "skipped_up_to_date", branch?, upstreamBranch?, setUpstream? }`
+    </ResponseField>
+    <ResponseField name="pr" type="object" required>
+      `{ status: "created" | "opened_existing" | "skipped_not_requested", url?, number?, baseBranch?, headBranch?, title? }`
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## git.resolvePullRequest
+
+Resolve a pull request reference (number, URL, or branch name) to full PR metadata.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+<ParamField body="reference" type="string" required>
+  PR number (e.g. `"42"`), URL, or branch name.
+</ParamField>
+
+### Response
+
+<ResponseField name="pullRequest" type="object" required>
+  <Expandable title="fields">
+    <ResponseField name="number" type="number" required />
+    <ResponseField name="title" type="string" required />
+    <ResponseField name="url" type="string" required />
+    <ResponseField name="baseBranch" type="string" required />
+    <ResponseField name="headBranch" type="string" required />
+    <ResponseField name="state" type='"open" | "closed" | "merged"' required />
+  </Expandable>
+</ResponseField>
+
+---
+
+## git.preparePullRequestThread
+
+Resolve a pull request and prepare the branch or worktree needed to work on it, returning the resolved PR, the branch name, and the worktree path if applicable.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+<ParamField body="reference" type="string" required>
+  PR reference (number, URL, or branch name).
+</ParamField>
+
+<ParamField body="mode" type='"local" | "worktree"' required>
+  Whether to check out locally or in a linked worktree.
+</ParamField>
+
+### Response
+
+<ResponseField name="pullRequest" type="object" required>Resolved PR (same structure as `git.resolvePullRequest`).</ResponseField>
+<ResponseField name="branch" type="string" required>Branch name to use for the thread.</ResponseField>
+<ResponseField name="worktreePath" type="string | null" required>Worktree path if `mode` is `"worktree"`, otherwise `null`.</ResponseField>
+
+---
+
+## git.removeIndexLock
+
+Remove a stale `.git/index.lock` file. Use this to recover when git commands fail because a lock file was left behind.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+
+### Response
+
+Returns void on success.
+
+---
+
+## git.init
+
+Initialize a new git repository in a directory.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required>
+  Directory to initialize as a git repository.
+</ParamField>
+
+### Response
+
+Returns void on success.
+
+---
+
+## git.handoffThread
+
+Prepare a thread handoff by resolving the target environment (local branch or worktree) and transferring any uncommitted changes.
+
+### Parameters
+
+<ParamField body="cwd" type="string" required />
+<ParamField body="targetMode" type='"local" | "worktree"' required />
+<ParamField body="currentBranch" type="string | null" required />
+<ParamField body="worktreePath" type="string | null" required />
+<ParamField body="associatedWorktreePath" type="string | null" required />
+<ParamField body="associatedWorktreeBranch" type="string | null" required />
+<ParamField body="associatedWorktreeRef" type="string | null" required />
+<ParamField body="preferredLocalBranch" type="string | null" required />
+<ParamField body="preferredWorktreeBaseBranch" type="string | null" required />
+<ParamField body="preferredNewWorktreeName" type="string | null" required />
+
+### Response
+
+<ResponseField name="targetMode" type='"local" | "worktree"' required />
+<ResponseField name="branch" type="string | null" required />
+<ResponseField name="worktreePath" type="string | null" required />
+<ResponseField name="associatedWorktreePath" type="string | null" required />
+<ResponseField name="associatedWorktreeBranch" type="string | null" required />
+<ResponseField name="associatedWorktreeRef" type="string | null" required />
+<ResponseField name="changesTransferred" type="boolean" required>Whether uncommitted changes were successfully transferred.</ResponseField>
+<ResponseField name="conflictsDetected" type="boolean" required>Whether merge conflicts were detected during transfer.</ResponseField>
+<ResponseField name="message" type="string | null" required>Human-readable status message.</ResponseField>
+
+---
+
+## Complete example: status then commit/push
+
+<Tabs>
+  <Tab title="1. Check status">
+    ```json
+    {
+      "id": "req-git-1",
+      "body": {
+        "_tag": "git.status",
+        "cwd": "/home/user/my-project"
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="2. Run commit + push">
+    ```json
+    {
+      "id": "req-git-2",
+      "body": {
+        "_tag": "git.runStackedAction",
+        "actionId": "action-001",
+        "cwd": "/home/user/my-project",
+        "action": "commit_push",
+        "commitMessage": "refactor: simplify auth middleware"
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Progress events">
+    ```json
+    {
+      "type": "push",
+      "sequence": 10,
+      "channel": "git.actionProgress",
+      "data": {
+        "actionId": "action-001",
+        "cwd": "/home/user/my-project",
+        "action": "commit_push",
+        "kind": "action_started",
+        "phases": ["commit", "push"]
+      }
+    }
+    ```
+  </Tab>
+</Tabs>

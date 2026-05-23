@@ -1,0 +1,515 @@
+---
+title: 'Orchestration WebSocket methods reference'
+description: 'Complete reference for all orchestration.* WebSocket RPC methods — dispatch commands, query snapshots, subscribe to threads, and replay events.'
+keywords: ['orchestration', 'websocket', 'rpc', 'threads', 'projects', 'dispatch', 'snapshot', 'subscribe']
+---
+
+The orchestration methods are the central API for managing projects, threads, and AI agent sessions in DP Code. They use the `orchestration.*` method namespace. All methods follow the [WebSocket protocol](/reference/websocket-overview) described in the overview.
+
+---
+
+## orchestration.dispatchCommand
+
+Dispatch a client orchestration command. This is the primary write path for all state-changing operations — creating projects and threads, starting turns, responding to approvals, reverting checkpoints, and more. The method name in the `_tag` field is `orchestration.dispatchCommand`.
+
+**Returns:** `{ sequence: number }` — the event sequence number assigned to the resulting domain event.
+
+### Parameters
+
+<ParamField body="command" type="object" required>
+  A tagged union. Set `type` to one of the command types listed below.
+
+  <Expandable title="command types">
+    **`project.create`** — Create a new project.
+
+    <ParamField body="type" type='"project.create"' required />
+    <ParamField body="commandId" type="string" required>Unique command identifier.</ParamField>
+    <ParamField body="projectId" type="string" required>ID to assign to the new project.</ParamField>
+    <ParamField body="title" type="string" required>Display name for the project.</ParamField>
+    <ParamField body="workspaceRoot" type="string" required>Absolute path to the project workspace directory.</ParamField>
+    <ParamField body="kind" type="string" default='"project"'>Project kind. Defaults to `"project"`.</ParamField>
+    <ParamField body="defaultModelSelection" type="object | null">Default model selection for new threads in this project.</ParamField>
+    <ParamField body="createWorkspaceRootIfMissing" type="boolean" default="false">Create the workspace root directory if it does not exist.</ParamField>
+    <ParamField body="createdAt" type="string" required>ISO 8601 timestamp.</ParamField>
+
+    ---
+
+    **`project.meta.update`** — Update project metadata.
+
+    <ParamField body="type" type='"project.meta.update"' required />
+    <ParamField body="commandId" type="string" required />
+    <ParamField body="projectId" type="string" required />
+    <ParamField body="title" type="string">New display name.</ParamField>
+    <ParamField body="workspaceRoot" type="string">New workspace root path.</ParamField>
+    <ParamField body="defaultModelSelection" type="object | null">Updated model selection.</ParamField>
+    <ParamField body="scripts" type="object[]">Updated project scripts list.</ParamField>
+
+    ---
+
+    **`project.delete`** — Delete a project.
+
+    <ParamField body="type" type='"project.delete"' required />
+    <ParamField body="commandId" type="string" required />
+    <ParamField body="projectId" type="string" required />
+
+    ---
+
+    **`thread.create`** — Create a new thread.
+
+    <ParamField body="type" type='"thread.create"' required />
+    <ParamField body="commandId" type="string" required />
+    <ParamField body="threadId" type="string" required />
+    <ParamField body="projectId" type="string" required />
+    <ParamField body="title" type="string" required />
+    <ParamField body="modelSelection" type="object" required>Provider and model to use. See `ModelSelection` below.</ParamField>
+    <ParamField body="runtimeMode" type='"approval-required" | "full-access"' required />
+    <ParamField body="interactionMode" type='"default" | "plan"' default='"default"' />
+    <ParamField body="envMode" type='"local" | "worktree"' default='"local"' />
+    <ParamField body="branch" type="string | null" required />
+    <ParamField body="worktreePath" type="string | null" required />
+    <ParamField body="createdAt" type="string" required />
+
+    ---
+
+    **`thread.turn.start`** — Send a user message and start a provider turn.
+
+    <ParamField body="type" type='"thread.turn.start"' required />
+    <ParamField body="commandId" type="string" required />
+    <ParamField body="threadId" type="string" required />
+    <ParamField body="message" type="object" required>
+      <Expandable title="message fields">
+        <ParamField body="messageId" type="string" required />
+        <ParamField body="role" type='"user"' required />
+        <ParamField body="text" type="string" required>Message text. Max 120,000 characters.</ParamField>
+        <ParamField body="attachments" type="object[]">Up to 8 image or assistant-selection attachments.</ParamField>
+        <ParamField body="skills" type="object[]">Provider skill references.</ParamField>
+        <ParamField body="mentions" type="object[]">Provider mention references.</ParamField>
+      </Expandable>
+    </ParamField>
+    <ParamField body="runtimeMode" type='"approval-required" | "full-access"' required />
+    <ParamField body="interactionMode" type='"default" | "plan"' required />
+    <ParamField body="modelSelection" type="object">Override model for this turn.</ParamField>
+    <ParamField body="dispatchMode" type='"queue" | "steer"' default='"queue"'>Use `"steer"` to urgently redirect a running turn.</ParamField>
+    <ParamField body="assistantDeliveryMode" type='"buffered" | "streaming"'>Override streaming behavior.</ParamField>
+    <ParamField body="createdAt" type="string" required />
+
+    ---
+
+    **`thread.turn.interrupt`** — Interrupt a running turn.
+
+    <ParamField body="type" type='"thread.turn.interrupt"' required />
+    <ParamField body="commandId" type="string" required />
+    <ParamField body="threadId" type="string" required />
+    <ParamField body="turnId" type="string">Specific turn to interrupt. Omit to interrupt the active turn.</ParamField>
+    <ParamField body="createdAt" type="string" required />
+
+    ---
+
+    **`thread.approval.respond`** — Respond to a provider approval request.
+
+    <ParamField body="type" type='"thread.approval.respond"' required />
+    <ParamField body="commandId" type="string" required />
+    <ParamField body="threadId" type="string" required />
+    <ParamField body="requestId" type="string" required />
+    <ParamField body="decision" type='"accept" | "acceptForSession" | "decline" | "cancel"' required />
+    <ParamField body="createdAt" type="string" required />
+
+    ---
+
+    **`thread.user-input.respond`** — Answer a provider user-input request.
+
+    <ParamField body="type" type='"thread.user-input.respond"' required />
+    <ParamField body="commandId" type="string" required />
+    <ParamField body="threadId" type="string" required />
+    <ParamField body="requestId" type="string" required />
+    <ParamField body="answers" type="object" required>Map of question keys to string or string-array answers (or null).</ParamField>
+    <ParamField body="createdAt" type="string" required />
+
+    ---
+
+    **`thread.checkpoint.revert`** — Revert the thread to a previous checkpoint.
+
+    <ParamField body="type" type='"thread.checkpoint.revert"' required />
+    <ParamField body="commandId" type="string" required />
+    <ParamField body="threadId" type="string" required />
+    <ParamField body="turnCount" type="number" required>Number of turns to revert to.</ParamField>
+    <ParamField body="createdAt" type="string" required />
+
+    ---
+
+    **`thread.session.stop`** — Stop the active provider session for a thread.
+
+    <ParamField body="type" type='"thread.session.stop"' required />
+    <ParamField body="commandId" type="string" required />
+    <ParamField body="threadId" type="string" required />
+    <ParamField body="createdAt" type="string" required />
+
+    ---
+
+    **`thread.delete`** — Delete a thread.
+
+    **`thread.archive`** / **`thread.unarchive`** — Archive or unarchive a thread.
+
+    **`thread.meta.update`** — Update thread metadata (title, model selection, branch, worktree path, etc.).
+
+    **`thread.runtime-mode.set`** — Set the runtime mode for a thread.
+
+    **`thread.interaction-mode.set`** — Set the interaction mode (default or plan) for a thread.
+
+    **`thread.message.edit-and-resend`** — Edit a user message and resend it as a new turn.
+
+    **`thread.activity.append`** — Append a custom activity entry to the thread timeline.
+
+    **`thread.handoff.create`** / **`thread.fork.create`** — Create a handoff or fork thread from an existing thread.
+  </Expandable>
+</ParamField>
+
+### Response
+
+<ResponseField name="sequence" type="number" required>
+  The event sequence number produced by this command.
+</ResponseField>
+
+### Example
+
+<Tabs>
+  <Tab title="Request">
+    ```json
+    {
+      "id": "req-001",
+      "body": {
+        "_tag": "orchestration.dispatchCommand",
+        "type": "thread.turn.start",
+        "commandId": "cmd-abc123",
+        "threadId": "thread-xyz",
+        "message": {
+          "messageId": "msg-001",
+          "role": "user",
+          "text": "Refactor the authentication module to use JWT.",
+          "attachments": []
+        },
+        "runtimeMode": "full-access",
+        "interactionMode": "default",
+        "createdAt": "2025-05-01T12:00:00.000Z"
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Response">
+    ```json
+    {
+      "id": "req-001",
+      "result": {
+        "sequence": 1042
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## orchestration.getSnapshot
+
+Return the full orchestration read model: all projects and all threads with complete message, activity, checkpoint, and session data. No parameters required.
+
+### Response
+
+<ResponseField name="snapshotSequence" type="number" required>
+  The event sequence number this snapshot was built from.
+</ResponseField>
+
+<ResponseField name="projects" type="object[]" required>
+  Array of all projects.
+  <Expandable title="project fields">
+    <ResponseField name="id" type="string" required />
+    <ResponseField name="title" type="string" required />
+    <ResponseField name="workspaceRoot" type="string" required />
+    <ResponseField name="kind" type="string" required>Either `"project"` or a custom kind.</ResponseField>
+    <ResponseField name="defaultModelSelection" type="object | null" required />
+    <ResponseField name="scripts" type="object[]" required />
+    <ResponseField name="createdAt" type="string" required />
+    <ResponseField name="updatedAt" type="string" required />
+    <ResponseField name="deletedAt" type="string | null" required />
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="threads" type="object[]" required>
+  Array of all threads, each with full message and activity history.
+</ResponseField>
+
+<ResponseField name="updatedAt" type="string" required>
+  ISO 8601 timestamp of the last update.
+</ResponseField>
+
+---
+
+## orchestration.getShellSnapshot
+
+Return a lightweight snapshot containing only project and thread shell data (no messages, no activities, no checkpoints). Prefer this over `getSnapshot` when you only need to render the sidebar list.
+
+### Response
+
+<ResponseField name="snapshotSequence" type="number" required />
+
+<ResponseField name="projects" type="object[]" required>
+  Array of `OrchestrationProjectShell` objects (same fields as full project, minus `deletedAt`).
+</ResponseField>
+
+<ResponseField name="threads" type="object[]" required>
+  Array of `OrchestrationThreadShell` objects — thread metadata plus latest turn and session status, no messages.
+</ResponseField>
+
+<ResponseField name="updatedAt" type="string" required />
+
+---
+
+## orchestration.subscribeShell
+
+**Streaming.** Subscribe to incremental shell updates. The server emits a `snapshot` item first, then streams `project-upserted`, `project-removed`, `thread-upserted`, and `thread-removed` events as state changes. No parameters required.
+
+### Stream items
+
+<ResponseField name="kind" type="string" required>
+  One of: `"snapshot"`, `"project-upserted"`, `"project-removed"`, `"thread-upserted"`, `"thread-removed"`.
+</ResponseField>
+
+<ResponseField name="sequence" type="number">
+  Present on event items. Monotonically increasing sequence number.
+</ResponseField>
+
+<ResponseField name="snapshot" type="object">
+  Present when `kind` is `"snapshot"`. Contains the full `OrchestrationShellSnapshot`.
+</ResponseField>
+
+<ResponseField name="project" type="object">
+  Present when `kind` is `"project-upserted"`. Contains `OrchestrationProjectShell`.
+</ResponseField>
+
+<ResponseField name="projectId" type="string">
+  Present when `kind` is `"project-removed"`.
+</ResponseField>
+
+<ResponseField name="thread" type="object">
+  Present when `kind` is `"thread-upserted"`. Contains `OrchestrationThreadShell`.
+</ResponseField>
+
+<ResponseField name="threadId" type="string">
+  Present when `kind` is `"thread-removed"`.
+</ResponseField>
+
+---
+
+## orchestration.subscribeThread
+
+**Streaming.** Subscribe to detailed events for a specific thread. The server emits a `snapshot` item first, then streams `OrchestrationEvent` items as they occur.
+
+### Parameters
+
+<ParamField body="threadId" type="string" required>
+  ID of the thread to subscribe to.
+</ParamField>
+
+### Stream items
+
+<ResponseField name="kind" type='"snapshot" | "event"' required />
+
+<ResponseField name="snapshot" type="object">
+  Present when `kind` is `"snapshot"`. Contains `OrchestrationThreadDetailSnapshot` with `snapshotSequence` and the full `OrchestrationThread`.
+</ResponseField>
+
+<ResponseField name="event" type="object">
+  Present when `kind` is `"event"`. Contains an `OrchestrationEvent` (see event types below).
+</ResponseField>
+
+### OrchestrationEvent structure
+
+Every event shares these base fields:
+
+<ResponseField name="sequence" type="number" required>Monotonic sequence number.</ResponseField>
+<ResponseField name="eventId" type="string" required />
+<ResponseField name="type" type="string" required>Event type string (see list below).</ResponseField>
+<ResponseField name="aggregateKind" type='"project" | "thread"' required />
+<ResponseField name="aggregateId" type="string" required>Project or thread ID.</ResponseField>
+<ResponseField name="occurredAt" type="string" required>ISO 8601 timestamp.</ResponseField>
+<ResponseField name="commandId" type="string | null" required />
+<ResponseField name="correlationId" type="string | null" required />
+<ResponseField name="payload" type="object" required>Event-specific payload (varies by `type`).</ResponseField>
+
+**Event types:**
+
+| Type | Payload |
+|---|---|
+| `project.created` | Project creation fields |
+| `project.meta-updated` | Changed project metadata fields |
+| `project.deleted` | `{ projectId, deletedAt }` |
+| `thread.created` | Thread creation fields |
+| `thread.deleted` | `{ threadId, deletedAt }` |
+| `thread.archived` / `thread.unarchived` | `{ threadId, archivedAt/unarchivedAt }` |
+| `thread.meta-updated` | Changed thread metadata fields |
+| `thread.runtime-mode-set` | `{ threadId, runtimeMode, updatedAt }` |
+| `thread.interaction-mode-set` | `{ threadId, interactionMode, updatedAt }` |
+| `thread.message-sent` | Full message fields |
+| `thread.turn-queued` / `thread.turn-start-requested` | Turn request fields |
+| `thread.turn-interrupt-requested` | `{ threadId, turnId?, createdAt }` |
+| `thread.approval-response-requested` | `{ threadId, requestId, decision, createdAt }` |
+| `thread.user-input-response-requested` | `{ threadId, requestId, answers, createdAt }` |
+| `thread.checkpoint-revert-requested` | `{ threadId, turnCount, createdAt }` |
+| `thread.reverted` | `{ threadId, turnCount }` |
+| `thread.conversation-rollback-requested` | `{ threadId, messageId, numTurns, createdAt }` |
+| `thread.conversation-rolled-back` | `{ threadId, messageId, numTurns, removedTurnIds? }` |
+| `thread.session-set` | `{ threadId, session }` |
+| `thread.proposed-plan-upserted` | `{ threadId, proposedPlan }` |
+| `thread.turn-diff-completed` | Checkpoint summary fields |
+| `thread.activity-appended` | `{ threadId, activity }` |
+
+---
+
+## orchestration.getTurnDiff
+
+Retrieve the git diff for a range of turns in a thread.
+
+### Parameters
+
+<ParamField body="threadId" type="string" required>
+  ID of the thread.
+</ParamField>
+
+<ParamField body="fromTurnCount" type="number" required>
+  Start of the turn count range (inclusive). Must be less than or equal to `toTurnCount`.
+</ParamField>
+
+<ParamField body="toTurnCount" type="number" required>
+  End of the turn count range (inclusive).
+</ParamField>
+
+### Response
+
+<ResponseField name="threadId" type="string" required />
+<ResponseField name="fromTurnCount" type="number" required />
+<ResponseField name="toTurnCount" type="number" required />
+<ResponseField name="diff" type="string" required>Unified diff string.</ResponseField>
+
+---
+
+## orchestration.getFullThreadDiff
+
+Retrieve the cumulative git diff for an entire thread up to a specified turn count.
+
+### Parameters
+
+<ParamField body="threadId" type="string" required />
+
+<ParamField body="toTurnCount" type="number" required>
+  The turn count ceiling for the diff.
+</ParamField>
+
+### Response
+
+Same structure as `getTurnDiff`: `{ threadId, fromTurnCount, toTurnCount, diff }`.
+
+---
+
+## orchestration.importThread
+
+Import a thread from an external source by mapping it to an existing internal thread.
+
+### Parameters
+
+<ParamField body="threadId" type="string" required>
+  Internal thread ID to map to.
+</ParamField>
+
+<ParamField body="externalId" type="string" required>
+  External identifier to import from.
+</ParamField>
+
+### Response
+
+<ResponseField name="threadId" type="string" required>
+  The internal thread ID that was created or updated.
+</ResponseField>
+
+---
+
+## orchestration.repairState
+
+Repair inconsistent orchestration state by re-projecting from stored events. No parameters required. Returns the repaired full `OrchestrationReadModel`.
+
+---
+
+## orchestration.replayEvents
+
+Replay orchestration domain events from a given sequence number. Useful after a reconnect to catch up on events missed while offline.
+
+### Parameters
+
+<ParamField body="fromSequenceExclusive" type="number" required>
+  Replay all events with a sequence number greater than this value.
+</ParamField>
+
+### Response
+
+An array of `OrchestrationEvent` objects in sequence order.
+
+### Example
+
+<Tabs>
+  <Tab title="Request">
+    ```json
+    {
+      "id": "req-005",
+      "body": {
+        "_tag": "orchestration.replayEvents",
+        "fromSequenceExclusive": 980
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Response">
+    ```json
+    {
+      "id": "req-005",
+      "result": [
+        {
+          "sequence": 981,
+          "eventId": "evt-aaa",
+          "type": "thread.message-sent",
+          "aggregateKind": "thread",
+          "aggregateId": "thread-xyz",
+          "occurredAt": "2025-05-01T12:01:00.000Z",
+          "commandId": "cmd-abc123",
+          "correlationId": "cmd-abc123",
+          "metadata": {},
+          "payload": { ... }
+        }
+      ]
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## ModelSelection
+
+The `ModelSelection` object identifies the provider and model for a session. The `provider` field is a discriminant:
+
+| Provider | `provider` value | Options type |
+|---|---|---|
+| OpenAI Codex | `"codex"` | `CodexModelOptions` |
+| Claude Code | `"claudeAgent"` | `ClaudeModelOptions` |
+| Cursor | `"cursor"` | `CursorModelOptions` |
+| Gemini | `"gemini"` | `GeminiModelOptions` |
+| Grok | `"grok"` | `GrokModelOptions` |
+| Kilo | `"kilo"` | `OpenCodeModelOptions` |
+| OpenCode | `"opencode"` | `OpenCodeModelOptions` |
+| Pi | `"pi"` | `PiModelOptions` |
+
+```json
+{
+  "provider": "claudeAgent",
+  "model": "claude-opus-4-5",
+  "options": {}
+}
+```

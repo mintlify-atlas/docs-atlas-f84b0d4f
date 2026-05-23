@@ -1,0 +1,217 @@
+---
+title: "Customize keybindings in DP Code"
+description: "Learn how to override and extend DP Code keyboard shortcuts by editing ~/.dpcode/userdata/keybindings.json with your own rules."
+---
+
+DP Code reads keyboard shortcut rules from `~/.dpcode/userdata/keybindings.json`. The file is a JSON array of rule objects. Each rule maps a key combination to a command and can optionally restrict activation to a particular UI context using a `when` condition.
+
+<Note>
+  Invalid rules and invalid config files are silently ignored — DP Code logs a warning to the server but continues with the remaining valid rules. On first launch, the file is created automatically and pre-populated with all default shortcuts.
+</Note>
+
+## File location
+
+```
+~/.dpcode/userdata/keybindings.json
+```
+
+## Rule format
+
+Each entry in the array is an object with the following fields:
+
+| Field | Required | Description |
+|---|---|---|
+| `key` | Yes | Key combination string, for example `"mod+j"` |
+| `command` | Yes | Command identifier to execute |
+| `when` | No | Boolean expression; rule is only active when this evaluates to `true` |
+
+```json
+[
+  { "key": "mod+j", "command": "terminal.toggle" },
+  { "key": "mod+shift+g", "command": "terminal.new", "when": "terminalFocus" }
+]
+```
+
+## Default keybindings
+
+DP Code ships with the following defaults. You can override any of them by adding a rule for the same command — your rule replaces the default for that command.
+
+```json
+[
+  { "key": "mod+b", "command": "sidebar.toggle", "when": "!terminalFocus" },
+  { "key": "mod+k", "command": "sidebar.search" },
+  { "key": "mod+shift+o", "command": "sidebar.addProject", "when": "!terminalFocus" },
+  { "key": "mod+i", "command": "sidebar.importThread", "when": "!terminalFocus" },
+  { "key": "mod+j", "command": "terminal.toggle" },
+  { "key": "mod+d", "command": "terminal.split", "when": "terminalFocus" },
+  { "key": "mod+shift+arrowright", "command": "terminal.splitRight", "when": "terminalFocus" },
+  { "key": "mod+shift+arrowleft", "command": "terminal.splitLeft", "when": "terminalFocus" },
+  { "key": "mod+shift+arrowdown", "command": "terminal.splitDown", "when": "terminalFocus" },
+  { "key": "mod+shift+arrowup", "command": "terminal.splitUp", "when": "terminalFocus" },
+  { "key": "mod+t", "command": "terminal.new", "when": "terminalFocus" },
+  { "key": "mod+w", "command": "terminal.close", "when": "terminalFocus" },
+  { "key": "mod+shift+j", "command": "terminal.workspace.newFullWidth" },
+  { "key": "mod+w", "command": "terminal.workspace.closeActive", "when": "terminalWorkspaceOpen" },
+  { "key": "mod+1", "command": "terminal.workspace.terminal", "when": "terminalWorkspaceOpen" },
+  { "key": "mod+2", "command": "terminal.workspace.chat", "when": "terminalWorkspaceOpen" },
+  { "key": "mod+shift+b", "command": "browser.toggle", "when": "!terminalFocus" },
+  { "key": "mod+d", "command": "diff.toggle", "when": "!terminalFocus" },
+  { "key": "mod+n", "command": "chat.new", "when": "!terminalFocus" },
+  { "key": "mod+shift+n", "command": "chat.newLatestProject", "when": "!terminalFocus" },
+  { "key": "mod+alt+n", "command": "chat.newChat", "when": "!terminalFocus" },
+  { "key": "mod+shift+t", "command": "chat.newTerminal", "when": "!terminalFocus" },
+  { "key": "mod+alt+c", "command": "chat.newClaude", "when": "!terminalFocus" },
+  { "key": "mod+alt+x", "command": "chat.newCodex", "when": "!terminalFocus" },
+  { "key": "mod+alt+r", "command": "chat.newCursor", "when": "!terminalFocus" },
+  { "key": "mod+alt+g", "command": "chat.newGemini", "when": "!terminalFocus" },
+  { "key": "mod+\\", "command": "chat.split", "when": "!terminalFocus" },
+  { "key": "mod+1", "command": "thread.jump.1", "when": "!terminalFocus && !terminalWorkspaceOpen" },
+  { "key": "mod+2", "command": "thread.jump.2", "when": "!terminalFocus && !terminalWorkspaceOpen" },
+  { "key": "mod+3", "command": "thread.jump.3", "when": "!terminalFocus && !terminalWorkspaceOpen" },
+  { "key": "mod+4", "command": "thread.jump.4", "when": "!terminalFocus && !terminalWorkspaceOpen" },
+  { "key": "mod+5", "command": "thread.jump.5", "when": "!terminalFocus && !terminalWorkspaceOpen" },
+  { "key": "mod+6", "command": "thread.jump.6", "when": "!terminalFocus && !terminalWorkspaceOpen" },
+  { "key": "mod+7", "command": "thread.jump.7", "when": "!terminalFocus && !terminalWorkspaceOpen" },
+  { "key": "mod+8", "command": "thread.jump.8", "when": "!terminalFocus && !terminalWorkspaceOpen" },
+  { "key": "mod+9", "command": "thread.jump.9", "when": "!terminalFocus && !terminalWorkspaceOpen" },
+  { "key": "mod+shift+]", "command": "chat.visible.next", "when": "!terminalFocus" },
+  { "key": "mod+shift+[", "command": "chat.visible.previous", "when": "!terminalFocus" },
+  { "key": "mod+o", "command": "editor.openFavorite" }
+]
+```
+
+## Available commands
+
+### Sidebar
+
+| Command | Description |
+|---|---|
+| `sidebar.toggle` | Show or hide the sidebar |
+| `sidebar.search` | Focus the sidebar search field |
+| `sidebar.addProject` | Open the add-project dialog |
+| `sidebar.importThread` | Import a thread |
+
+### Terminal
+
+| Command | Description |
+|---|---|
+| `terminal.toggle` | Open or close the terminal drawer |
+| `terminal.split` | Split the focused terminal |
+| `terminal.splitRight` | Split focused terminal to the right |
+| `terminal.splitLeft` | Split focused terminal to the left |
+| `terminal.splitDown` | Split focused terminal downward |
+| `terminal.splitUp` | Split focused terminal upward |
+| `terminal.new` | Create a new terminal tab |
+| `terminal.close` | Close the focused terminal |
+| `terminal.workspace.newFullWidth` | Open a full-width terminal workspace |
+| `terminal.workspace.closeActive` | Close the active pane in the terminal workspace |
+| `terminal.workspace.terminal` | Switch the terminal workspace to terminal view |
+| `terminal.workspace.chat` | Switch the terminal workspace to chat view |
+
+### Chat and threads
+
+| Command | Description |
+|---|---|
+| `chat.new` | New thread preserving the active branch/worktree state |
+| `chat.newLatestProject` | New thread for the latest project |
+| `chat.newChat` | New chat-only thread |
+| `chat.newLocal` | New thread for the active project in a fresh local environment |
+| `chat.newTerminal` | New terminal-first thread |
+| `chat.newClaude` | New thread using the Claude provider |
+| `chat.newCodex` | New thread using the Codex provider |
+| `chat.newCursor` | New thread using the Cursor provider |
+| `chat.newGemini` | New thread using the Gemini provider |
+| `chat.split` | Split the active chat pane |
+| `chat.visible.next` | Switch to the next visible thread |
+| `chat.visible.previous` | Switch to the previous visible thread |
+| `thread.jump.1` – `thread.jump.9` | Jump directly to thread 1–9 in the sidebar |
+
+### Editor and other
+
+| Command | Description |
+|---|---|
+| `editor.openFavorite` | Open the current project in the last-used editor |
+| `browser.toggle` | Show or hide the embedded browser |
+| `diff.toggle` | Show or hide the diff panel |
+| `script.{id}.run` | Run a project script by ID (for example `script.test.run`) |
+
+## Key syntax
+
+A key string is a sequence of modifier tokens and exactly one key token joined by `+`.
+
+**Modifiers:**
+
+| Token | Meaning |
+|---|---|
+| `mod` | `cmd` on macOS, `ctrl` on all other platforms |
+| `cmd` / `meta` | macOS Command key |
+| `ctrl` / `control` | Control key |
+| `shift` | Shift key |
+| `alt` / `option` | Alt / Option key |
+
+**Examples:**
+
+```
+mod+j
+mod+shift+d
+ctrl+l
+cmd+k
+mod+alt+n
+```
+
+Use `space` to represent the Space bar and `esc` for Escape.
+
+## `when` conditions
+
+The `when` field controls whether a rule is active in the current UI state. It supports a small expression language.
+
+**Available context keys:**
+
+| Key | True when |
+|---|---|
+| `terminalFocus` | A terminal pane has keyboard focus |
+| `terminalOpen` | The terminal drawer is open |
+| `terminalWorkspaceOpen` | The terminal workspace overlay is open |
+
+Unknown context keys always evaluate to `false`.
+
+**Supported operators:**
+
+| Operator | Description |
+|---|---|
+| `!` | Logical NOT |
+| `&&` | Logical AND |
+| `\|\|` | Logical OR |
+| `( )` | Grouping |
+
+**Examples:**
+
+```
+"when": "terminalFocus"
+"when": "terminalOpen && !terminalFocus"
+"when": "terminalFocus || terminalOpen"
+"when": "!terminalFocus && !terminalWorkspaceOpen"
+```
+
+## Precedence
+
+Rules are evaluated in array order. For any key event, the **last** rule whose `key` matches and whose `when` evaluates to `true` wins — regardless of which command it targets. Place more specific rules later in the array to ensure they take priority.
+
+<Tip>
+  When you define a rule for a command that has a default, your rule **replaces** the default for that command entirely. You do not need to remove the original — DP Code automatically excludes the default when your custom version is present.
+</Tip>
+
+## Example customization
+
+The following file remaps terminal toggle to `mod+g` and adds a custom script shortcut:
+
+```json
+[
+  { "key": "mod+g", "command": "terminal.toggle" },
+  { "key": "mod+shift+r", "command": "script.test.run", "when": "!terminalFocus" }
+]
+```
+
+<Note>
+  The maximum number of rules in `keybindings.json` is 256. If you exceed this limit, older entries are dropped to keep the most recent 256 rules.
+</Note>

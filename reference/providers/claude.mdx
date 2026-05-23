@@ -1,0 +1,131 @@
+---
+title: "Claude Code provider reference for DP Code"
+description: "Configure the Claude Code provider in DP Code: binary path, launch arguments, model selection, thinking mode, and context window options."
+keywords: ["Claude Code", "Anthropic", "provider", "DP Code", "claudeAgent", "model selection"]
+---
+
+The Claude Code provider connects DP Code to Anthropic's Claude Code CLI agent. The provider kind is `claudeAgent`. When you start a session, DP Code launches the `claude` binary as a subprocess, manages the session lifecycle, and streams events to your browser.
+
+## Prerequisites
+
+<Steps>
+  <Step title="Install Claude Code CLI">
+    Install the Claude Code CLI from Anthropic. The recommended method is npm:
+
+    ```bash
+    npm i -g @anthropic-ai/claude-code
+    ```
+
+    After installation, verify it is available:
+
+    ```bash
+    claude --version
+    ```
+  </Step>
+  <Step title="Authenticate">
+    Run `claude` in your terminal to complete the login flow and authorize against your Anthropic account or API key.
+
+    ```bash
+    claude
+    ```
+  </Step>
+  <Step title="Confirm the binary is on your PATH">
+    DP Code resolves `claude` from `PATH` by default. If you installed it to a custom location, set `binaryPath` in your provider settings to the absolute path.
+  </Step>
+</Steps>
+
+## Settings
+
+Configure the Claude Code provider under `providers.claudeAgent` in your DP Code server settings.
+
+<ParamField path="providers.claudeAgent.binaryPath" type="string" default="claude">
+  Path to the `claude` executable. Accepts a bare binary name resolved from `PATH` or an absolute path.
+</ParamField>
+
+<ParamField path="providers.claudeAgent.launchArgs" type="string" default="">
+  Additional command-line arguments passed to the `claude` binary at startup, provided as a single string. Use this to pass custom flags that are not otherwise exposed by DP Code.
+
+  Example: `"--dangerously-skip-permissions"`
+</ParamField>
+
+<ParamField path="providers.claudeAgent.customModels" type="string[]" default="[]">
+  List of additional model slugs to make available in the model picker. Each entry must be a non-empty string with a maximum of 256 characters.
+</ParamField>
+
+<ParamField path="providers.claudeAgent.enabled" type="boolean" default="true">
+  Set to `false` to disable the Claude Code provider. Existing sessions continue until you reload.
+</ParamField>
+
+<Note>
+  The `launchArgs` field is a raw string appended to the launch command. Separate multiple flags with spaces, as you would in a terminal.
+</Note>
+
+## Model selection
+
+The following models are available by default. DP Code selects `claude-sonnet-4-6` when no model is specified.
+
+| Model slug | Display name |
+| --- | --- |
+| `claude-opus-4-7` | Claude Opus 4.7 |
+| `claude-opus-4-6` | Claude Opus 4.6 |
+| `claude-opus-4-5` | Claude Opus 4.5 |
+| `claude-sonnet-4-6` | Claude Sonnet 4.6 |
+| `claude-haiku-4-5` | Claude Haiku 4.5 |
+
+You can also add custom model slugs using `customModels`.
+
+### Model aliases
+
+| Alias | Resolves to |
+| --- | --- |
+| `opus` | `claude-opus-4-7` |
+| `opus-4.7` | `claude-opus-4-7` |
+| `opus-4.6` | `claude-opus-4-6` |
+| `opus-4.5` | `claude-opus-4-5` |
+| `sonnet` | `claude-sonnet-4-6` |
+| `sonnet-4.6` | `claude-sonnet-4-6` |
+| `haiku` | `claude-haiku-4-5` |
+| `haiku-4.5` | `claude-haiku-4-5` |
+
+### Reasoning effort (extended thinking)
+
+Opus and Sonnet models support effort levels. Select the level in the model options panel.
+
+| Value | Label |
+| --- | --- |
+| `low` | Low |
+| `medium` | Medium |
+| `high` | High *(default for most models)* |
+| `xhigh` | Extra High |
+| `max` | Max |
+| `ultrathink` | Ultrathink |
+
+<Note>
+  `ultrathink` is a prompt-injected effort level — DP Code injects it as a reasoning instruction rather than passing it as a parameter flag. It is available on Opus 4.7, Opus 4.6, and Sonnet 4.6.
+</Note>
+
+### Fast mode
+
+Opus 4.7 and Opus 4.6 support **fast mode** for reduced latency.
+
+### Thinking toggle
+
+Claude Haiku 4.5 exposes an explicit **thinking** toggle instead of effort levels. Enable it in the model options panel to activate extended thinking.
+
+### Context window
+
+Opus and Sonnet models offer two context window sizes:
+
+| Value | Label | Default |
+| --- | --- | --- |
+| `200k` | 200k | Yes |
+| `1m` | 1M | — |
+
+<CardGroup cols={2}>
+  <Card title="Claude Code documentation" icon="book" href="https://docs.anthropic.com/en/docs/claude-code">
+    Official setup guide and feature reference for Claude Code.
+  </Card>
+  <Card title="Anthropic model overview" icon="robot" href="https://docs.anthropic.com/en/docs/about-claude/models/overview">
+    Current Claude model capabilities and availability.
+  </Card>
+</CardGroup>

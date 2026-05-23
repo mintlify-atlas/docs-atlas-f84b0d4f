@@ -1,0 +1,113 @@
+---
+title: "Gemini provider reference for DP Code"
+description: "Configure the Gemini CLI provider in DP Code: binary path, model selection, and thinking level and budget options for Gemini 2.5 and 3 models."
+keywords: ["Gemini", "Google", "provider", "DP Code", "gemini CLI", "thinking budget", "model selection"]
+---
+
+The Gemini provider connects DP Code to Google's Gemini CLI coding agent. The provider kind is `gemini`. DP Code launches the `gemini` binary and communicates with it using the Agent Communication Protocol (ACP). Events are streamed to your browser through the DP Code WebSocket connection.
+
+## Prerequisites
+
+<Steps>
+  <Step title="Install Gemini CLI">
+    Install the Gemini CLI from Google. Check the official Gemini CLI repository for the latest installation instructions.
+
+    ```bash
+    npm i -g @google/gemini-cli
+    ```
+
+    Verify the installation:
+
+    ```bash
+    gemini --version
+    ```
+  </Step>
+  <Step title="Authenticate">
+    Run `gemini` to complete the Google account login flow or set up your API key.
+
+    ```bash
+    gemini
+    ```
+  </Step>
+  <Step title="Confirm the binary is on your PATH">
+    DP Code looks for `gemini` on `PATH` by default. Set `binaryPath` if you installed it to a non-standard location.
+  </Step>
+</Steps>
+
+## Settings
+
+Configure the Gemini provider under `providers.gemini` in your DP Code server settings.
+
+<ParamField path="providers.gemini.binaryPath" type="string" default="gemini">
+  Path to the `gemini` executable. Accepts a bare binary name resolved from `PATH` or an absolute path.
+</ParamField>
+
+<ParamField path="providers.gemini.customModels" type="string[]" default="[]">
+  List of additional model slugs to make available in the model picker. Each entry must be a non-empty string with a maximum of 256 characters.
+</ParamField>
+
+<ParamField path="providers.gemini.enabled" type="boolean" default="true">
+  Set to `false` to disable the Gemini provider. Existing sessions continue until you reload.
+</ParamField>
+
+## Model selection
+
+The following models are available by default. DP Code selects `auto-gemini-3` when no model is specified.
+
+| Model slug | Display name |
+| --- | --- |
+| `auto-gemini-3` | Auto Gemini 3 |
+| `auto-gemini-2.5` | Auto Gemini 2.5 |
+| `gemini-3.1-pro-preview` | Gemini 3.1 Pro Preview |
+| `gemini-3-flash-preview` | Gemini 3 Flash Preview |
+| `gemini-3.1-flash-lite-preview` | Gemini 3.1 Flash Lite Preview |
+| `gemini-2.5-pro` | Gemini 2.5 Pro |
+| `gemini-2.5-flash` | Gemini 2.5 Flash |
+| `gemini-2.5-flash-lite` | Gemini 2.5 Flash Lite |
+
+### Model aliases
+
+| Alias | Resolves to |
+| --- | --- |
+| `auto` | `auto-gemini-3` |
+| `auto-gemini-3` | `auto-gemini-3` |
+| `auto-gemini-2.5` | `auto-gemini-2.5` |
+| `gemini-3-pro-preview` | `gemini-3.1-pro-preview` |
+| `gemini-2.5-pro` | `gemini-2.5-pro` |
+| `gemini-2.5-flash` | `gemini-2.5-flash` |
+| `gemini-2.5-flash-lite` | `gemini-2.5-flash-lite` |
+
+### Thinking level (Gemini 3 models)
+
+Gemini 3 series models accept a `thinkingLevel` option with two values:
+
+| Value | Label | Default |
+| --- | --- | --- |
+| `HIGH` | High | Yes |
+| `LOW` | Low | — |
+
+Set the thinking level in the model options panel when starting or continuing a thread.
+
+### Thinking budget (Gemini 2.5 models)
+
+Gemini 2.5 models use a token-based thinking budget instead of a level. The available values are:
+
+| Value | Label | Default |
+| --- | --- | --- |
+| `-1` | Dynamic | Yes |
+| `512` | 512 Tokens | — |
+
+`-1` (Dynamic) lets the model decide how many tokens to spend on reasoning. `512` caps the thinking budget at 512 tokens.
+
+<Tip>
+  Use the `auto-gemini-3` or `auto-gemini-2.5` slugs to let DP Code and the Gemini CLI pick the best available version automatically.
+</Tip>
+
+<CardGroup cols={2}>
+  <Card title="Gemini CLI repository" icon="github" href="https://github.com/google-gemini/gemini-cli">
+    Source code and releases for the Gemini CLI.
+  </Card>
+  <Card title="Google AI Studio" icon="robot" href="https://aistudio.google.com/">
+    Manage API keys and explore Gemini model capabilities.
+  </Card>
+</CardGroup>

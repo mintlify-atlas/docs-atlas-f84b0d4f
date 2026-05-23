@@ -1,0 +1,226 @@
+---
+title: "Grok, Kilo, Cursor, and Pi providers in DP Code"
+description: "Configure the Grok, Kilo Code, Cursor, and Pi providers in DP Code: binary paths, API endpoints, server connections, and model options for each agent."
+keywords: ["Grok", "Kilo Code", "Cursor", "Pi", "provider", "DP Code", "agent configuration"]
+---
+
+DP Code supports four additional AI coding agents alongside the primary providers: Grok (xAI), Kilo Code, Cursor, and Pi. Each provider has its own binary and settings block in the server configuration. This page covers setup and configuration for all four.
+
+<AccordionGroup>
+  <Accordion title="Grok" icon="bolt">
+
+The Grok provider connects DP Code to xAI's Grok Build CLI coding agent. The provider kind is `grok`. DP Code communicates with the Grok binary using the Agent Communication Protocol (ACP).
+
+### Prerequisites
+
+Install the Grok CLI and authorize it with your xAI account:
+
+```bash
+npm i -g @xai/grok-cli
+```
+
+Verify the binary is on your `PATH`:
+
+```bash
+grok --version
+```
+
+### Settings
+
+Configure the Grok provider under `providers.grok` in your server settings.
+
+<ParamField path="providers.grok.binaryPath" type="string" default="grok">
+  Path to the `grok` executable. Accepts a bare binary name resolved from `PATH` or an absolute path.
+</ParamField>
+
+<ParamField path="providers.grok.customModels" type="string[]" default="[]">
+  List of additional model slugs to show in the model picker. Each entry must be a non-empty string with a maximum of 256 characters.
+</ParamField>
+
+<ParamField path="providers.grok.enabled" type="boolean" default="true">
+  Set to `false` to disable the Grok provider.
+</ParamField>
+
+### Model selection
+
+The following model is available by default:
+
+| Model slug | Display name | Default reasoning effort |
+| --- | --- | --- |
+| `grok-build` | Grok 4.3 | Low |
+
+**Model aliases:** `grok`, `build`, `grok-4`, `grok-4.3`, `grok-latest`, `code-fast`
+
+**Reasoning effort options:** `none`, `low` *(default)*, `medium`, `high`
+
+  </Accordion>
+
+  <Accordion title="Kilo Code" icon="code">
+
+Kilo Code shares the OpenCode server API and protocol. DP Code reuses the OpenCode adapter implementation internally with Kilo-specific process settings. The provider kind is `kilo`.
+
+### Prerequisites
+
+Install the Kilo CLI:
+
+```bash
+npm i -g kilo-code
+```
+
+Verify the binary is on your `PATH`:
+
+```bash
+kilo --version
+```
+
+### Settings
+
+Configure the Kilo Code provider under `providers.kilo` in your server settings.
+
+<ParamField path="providers.kilo.binaryPath" type="string" default="kilo">
+  Path to the `kilo` executable. Accepts a bare binary name resolved from `PATH` or an absolute path. Only used when `serverUrl` is not set.
+</ParamField>
+
+<ParamField path="providers.kilo.serverUrl" type="string" default="">
+  URL of a running Kilo server to connect to instead of spawning a new process.
+
+  Example: `"http://127.0.0.1:4096"`
+</ParamField>
+
+<ParamField path="providers.kilo.serverPassword" type="string" default="">
+  Password used to authenticate with the Kilo server. Leave empty if the server does not require authentication.
+</ParamField>
+
+<ParamField path="providers.kilo.customModels" type="string[]" default="[]">
+  List of additional model slugs to show in the model picker. Kilo model slugs use the `provider/model-id` format.
+</ParamField>
+
+<ParamField path="providers.kilo.enabled" type="boolean" default="true">
+  Set to `false` to disable the Kilo Code provider.
+</ParamField>
+
+### Model selection
+
+The following model is available by default:
+
+| Model slug | Display name |
+| --- | --- |
+| `kilo/kilo-auto/free` | Kilo Auto Free |
+
+Kilo surfaces all models configured in your Kilo instance at runtime. Use `customModels` to pre-populate additional slugs in the DP Code model picker. Run `kilo models` to see what is available.
+
+  </Accordion>
+
+  <Accordion title="Cursor" icon="cursor">
+
+The Cursor provider connects DP Code to the Cursor agent CLI. The provider kind is `cursor`. DP Code communicates with `cursor-agent` using the Agent Communication Protocol (ACP).
+
+### Prerequisites
+
+Install the Cursor agent CLI. This binary ships with the Cursor desktop application — ensure it is on your `PATH` or set `binaryPath` to the full path of `cursor-agent`.
+
+Verify the binary is reachable:
+
+```bash
+cursor-agent --version
+```
+
+### Settings
+
+Configure the Cursor provider under `providers.cursor` in your server settings.
+
+<ParamField path="providers.cursor.binaryPath" type="string" default="cursor-agent">
+  Path to the `cursor-agent` executable. Accepts a bare binary name resolved from `PATH` or an absolute path.
+</ParamField>
+
+<ParamField path="providers.cursor.apiEndpoint" type="string" default="">
+  Custom API endpoint URL for the Cursor backend. Leave empty to use Cursor's default endpoint.
+</ParamField>
+
+<ParamField path="providers.cursor.customModels" type="string[]" default="[]">
+  List of additional model slugs to show in the model picker.
+</ParamField>
+
+<ParamField path="providers.cursor.enabled" type="boolean" default="true">
+  Set to `false` to disable the Cursor provider.
+</ParamField>
+
+### Model selection
+
+The following models are available by default. DP Code selects `auto` when no model is specified.
+
+| Model slug | Display name |
+| --- | --- |
+| `auto` | Auto |
+| `composer-2` | Composer 2 |
+| `claude-opus-4-6` | Claude Opus 4.6 |
+| `gpt-5.3-codex` | GPT-5.3 Codex |
+| `gemini-3-pro` | Gemini 3 Pro |
+
+**Model aliases:** `auto`, `composer`, `composer-2`, `opus-4.6`, `gpt-5.3`, `codex-5.3`, `gemini-3`
+
+Some models support reasoning effort levels and context window options. Claude Opus 4.6 via Cursor accepts `low`, `medium`, `high`, and `max` effort levels.
+
+  </Accordion>
+
+  <Accordion title="Pi" icon="pi">
+
+Pi is an unopinionated coding agent harness. DP Code treats it as a direct SDK integration without layering additional permissions or plan-mode semantics on top. The provider kind is `pi`.
+
+<Note>
+  Pi does not have a built-in model list. DP Code shows only the models you add through `customModels` or that Pi reports at runtime. There is no default model for Pi.
+</Note>
+
+### Prerequisites
+
+Install the Pi CLI and ensure it is authorized:
+
+```bash
+pi --version
+```
+
+### Settings
+
+Configure the Pi provider under `providers.pi` in your server settings.
+
+<ParamField path="providers.pi.binaryPath" type="string" default="pi">
+  Path to the `pi` executable. Accepts a bare binary name resolved from `PATH` or an absolute path.
+</ParamField>
+
+<ParamField path="providers.pi.agentDir" type="string" default="">
+  Path to the directory containing Pi agent definitions. Leave empty to use Pi's default agent discovery.
+</ParamField>
+
+<ParamField path="providers.pi.customModels" type="string[]" default="[]">
+  List of model slugs to show in the model picker. Pi exposes no built-in model list, so you need to add models here to make them selectable.
+</ParamField>
+
+<ParamField path="providers.pi.enabled" type="boolean" default="true">
+  Set to `false` to disable the Pi provider.
+</ParamField>
+
+### Model options
+
+Pi models support a `thinkingLevel` option:
+
+| Value | Label |
+| --- | --- |
+| `off` | Off |
+| `minimal` | Minimal |
+| `low` | Low |
+| `medium` | Medium |
+| `high` | High |
+| `xhigh` | Extra High |
+
+  </Accordion>
+</AccordionGroup>
+
+## Common configuration notes
+
+<Tip>
+  All providers share a common base configuration: `binaryPath`, `customModels`, and `enabled`. Start by verifying the binary is installed and on `PATH` before adjusting any other settings.
+</Tip>
+
+<Warning>
+  Provider binaries must be installed and authorized independently of DP Code. DP Code does not manage installation or credential setup for any external CLI agent.
+</Warning>

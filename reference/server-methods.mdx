@@ -1,0 +1,561 @@
+---
+title: 'Server WebSocket methods reference'
+description: 'Reference for server.*, provider.*, and workspace WebSocket methods — config, settings, diagnostics, voice transcription, keybindings, and more.'
+keywords: ['server', 'websocket', 'rpc', 'config', 'settings', 'providers', 'diagnostics', 'keybindings', 'workspace']
+---
+
+The server methods expose configuration, runtime diagnostics, provider management, voice transcription, and keybinding management. Related provider discovery and workspace methods are also documented here. All methods follow the [WebSocket protocol](/reference/websocket-overview).
+
+---
+
+## server.getConfig
+
+Retrieve the current server configuration, including provider statuses, keybindings, and config validation issues.
+
+### Parameters
+
+No parameters required.
+
+### Response (`ServerConfig`)
+
+<ResponseField name="cwd" type="string" required>Server working directory.</ResponseField>
+<ResponseField name="homeDir" type="string">Server home directory, if configured.</ResponseField>
+<ResponseField name="worktreesDir" type="string" required>Directory where managed worktrees are stored.</ResponseField>
+<ResponseField name="keybindingsConfigPath" type="string" required>Path to the keybindings config file.</ResponseField>
+<ResponseField name="keybindings" type="object" required>Resolved keybindings configuration.</ResponseField>
+<ResponseField name="issues" type="object[]" required>
+  Array of config validation issues.
+  <Expandable title="issue types">
+    Each issue has a `kind` field: `"keybindings.malformed-config"` or `"keybindings.invalid-entry"`, plus a `message` string. Invalid-entry issues also include an `index` number.
+  </Expandable>
+</ResponseField>
+<ResponseField name="providers" type="object[]" required>
+  Array of `ServerProviderStatus` objects (see `server.refreshProviders`).
+</ResponseField>
+<ResponseField name="availableEditors" type="string[]" required>
+  List of detected editor identifiers (e.g. `"vscode"`, `"cursor"`).
+</ResponseField>
+
+---
+
+## server.getEnvironment
+
+Retrieve the server's execution environment descriptor.
+
+### Parameters
+
+No parameters required.
+
+### Response
+
+Returns an `ExecutionEnvironmentDescriptor` object describing the current runtime environment (OS, architecture, and environment-specific metadata).
+
+---
+
+## server.getSettings
+
+Retrieve current server settings.
+
+### Parameters
+
+No parameters required.
+
+### Response
+
+Returns a `ServerSettings` object containing all user-configurable settings.
+
+---
+
+## server.updateSettings
+
+Update one or more server settings. Accepts a partial patch — only the fields you include are changed.
+
+### Parameters
+
+<ParamField body="(settings patch fields)" type="object">
+  A `ServerSettingsPatch` — a partial object containing any subset of the `ServerSettings` fields you want to update.
+</ParamField>
+
+### Response
+
+Returns the updated `ServerSettings` object.
+
+---
+
+## server.refreshProviders
+
+Probe all registered providers and refresh their health and auth status.
+
+### Parameters
+
+No parameters required.
+
+### Response
+
+<ResponseField name="providers" type="object[]" required>
+  Updated array of `ServerProviderStatus` objects (same as in `server.getConfig`).
+  <Expandable title="ServerProviderStatus fields">
+    <ResponseField name="provider" type="string" required>Provider kind: `"codex"`, `"claudeAgent"`, `"cursor"`, `"gemini"`, `"grok"`, `"kilo"`, `"opencode"`, `"pi"`.</ResponseField>
+    <ResponseField name="status" type='"ready" | "warning" | "error"' required />
+    <ResponseField name="available" type="boolean" required />
+    <ResponseField name="authStatus" type='"authenticated" | "unauthenticated" | "unknown"' required />
+    <ResponseField name="authType" type="string">Authentication mechanism type.</ResponseField>
+    <ResponseField name="authLabel" type="string">Human-readable auth status label.</ResponseField>
+    <ResponseField name="voiceTranscriptionAvailable" type="boolean">Whether the provider supports voice transcription.</ResponseField>
+    <ResponseField name="version" type="string | null">Detected provider CLI version.</ResponseField>
+    <ResponseField name="checkedAt" type="string" required>ISO 8601 timestamp of the last health check.</ResponseField>
+    <ResponseField name="message" type="string">Additional status message.</ResponseField>
+    <ResponseField name="versionAdvisory" type="object">
+      <Expandable title="fields">
+        <ResponseField name="status" type='"unknown" | "current" | "behind_latest"' required />
+        <ResponseField name="currentVersion" type="string | null" required />
+        <ResponseField name="latestVersion" type="string | null" required />
+        <ResponseField name="updateCommand" type="string | null" required />
+        <ResponseField name="canUpdate" type="boolean" required />
+        <ResponseField name="checkedAt" type="string | null" required />
+        <ResponseField name="message" type="string | null" required />
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="updateState" type="object">
+      <Expandable title="fields">
+        <ResponseField name="status" type='"idle" | "queued" | "running" | "succeeded" | "failed" | "unchanged"' required />
+        <ResponseField name="startedAt" type="string | null" required />
+        <ResponseField name="finishedAt" type="string | null" required />
+        <ResponseField name="message" type="string | null" required />
+        <ResponseField name="output" type="string | null" required>Update command output (max 10,000 chars).</ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## server.updateProvider
+
+Trigger an update for a specific provider CLI binary.
+
+### Parameters
+
+<ParamField body="provider" type="string" required>
+  Provider kind to update. One of: `"codex"`, `"claudeAgent"`, `"cursor"`, `"gemini"`, `"grok"`, `"kilo"`, `"opencode"`, `"pi"`.
+</ParamField>
+
+### Response
+
+Returns updated `providers` array (same as `server.refreshProviders`).
+
+### Errors
+
+Returns a `ServerProviderUpdateError` with `provider` and `reason` fields if the update fails.
+
+---
+
+## server.getProviderUsageSnapshot
+
+Retrieve usage statistics for a specific provider.
+
+### Parameters
+
+<ParamField body="provider" type="string" required>
+  Provider kind to query.
+</ParamField>
+
+<ParamField body="homePath" type="string">
+  Optional provider home path override.
+</ParamField>
+
+### Response
+
+Returns `ServerProviderUsageSnapshot | null`.
+
+<ResponseField name="provider" type="string" required />
+<ResponseField name="updatedAt" type="string" required />
+<ResponseField name="limits" type="object[]" required>
+  <Expandable title="fields">
+    <ResponseField name="window" type="string" required>Rate limit window description.</ResponseField>
+    <ResponseField name="usedPercent" type="number">Percentage of the limit used (0–100).</ResponseField>
+    <ResponseField name="resetsAt" type="string">When the limit resets.</ResponseField>
+    <ResponseField name="windowDurationMins" type="number">Window duration in minutes.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="usageLines" type="object[]" required>
+  Human-readable usage lines. Each has `label`, `value`, and optional `subtitle`.
+</ResponseField>
+<ResponseField name="source" type="string" required>Where the usage data was fetched from.</ResponseField>
+
+---
+
+## server.getDiagnostics
+
+Retrieve server diagnostics including process memory usage and child process inventory.
+
+### Parameters
+
+No parameters required.
+
+### Response
+
+<ResponseField name="generatedAt" type="string" required />
+<ResponseField name="process" type="object" required>
+  <Expandable title="fields">
+    <ResponseField name="pid" type="number" required />
+    <ResponseField name="uptimeSeconds" type="number" required />
+    <ResponseField name="memory" type="object" required>
+      `{ rssBytes, heapTotalBytes, heapUsedBytes, externalBytes, arrayBuffersBytes }`
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="childProcesses" type="object[]" required>
+  Up to 80 child processes. Each has `pid`, `ppid`, `rssBytes`, `virtualSizeBytes`, `command`, and `args` (sensitive values redacted).
+</ResponseField>
+<ResponseField name="childProcessTotalCount" type="number" required />
+<ResponseField name="childProcessTotalRssBytes" type="number" required />
+<ResponseField name="projection" type="object" required>
+  `{ projectCount, threadCount }` — counts from the orchestration projection.
+</ResponseField>
+
+---
+
+## server.transcribeVoice
+
+Transcribe an audio recording to text using a provider's voice transcription API.
+
+### Parameters
+
+<ParamField body="provider" type="string" required>
+  Provider to use for transcription (must have `voiceTranscriptionAvailable: true`).
+</ParamField>
+
+<ParamField body="cwd" type="string" required>
+  Working directory context.
+</ParamField>
+
+<ParamField body="threadId" type="string">
+  Optional thread context for the transcription.
+</ParamField>
+
+<ParamField body="mimeType" type="string" required>
+  MIME type of the audio data (e.g. `"audio/webm"`). Max 100 characters.
+</ParamField>
+
+<ParamField body="sampleRateHz" type="number" required>
+  Sample rate of the audio in Hz.
+</ParamField>
+
+<ParamField body="durationMs" type="number" required>
+  Duration of the audio in milliseconds.
+</ParamField>
+
+<ParamField body="audioBase64" type="string" required>
+  Base64-encoded audio data. Max ~14 MB encoded.
+</ParamField>
+
+### Response
+
+<ResponseField name="text" type="string" required>
+  Transcribed text.
+</ResponseField>
+
+---
+
+## server.upsertKeybinding
+
+Add or update a keybinding rule. Returns the full updated keybindings configuration.
+
+### Parameters
+
+<ParamField body="command" type="string" required>
+  Command identifier the keybinding should trigger.
+</ParamField>
+
+<ParamField body="key" type="string" required>
+  Key combination (e.g. `"ctrl+shift+p"`).
+</ParamField>
+
+<ParamField body="when" type="string">
+  Optional context expression that must be true for the keybinding to activate.
+</ParamField>
+
+### Response
+
+<ResponseField name="keybindings" type="object" required>
+  Resolved keybindings configuration after the upsert.
+</ResponseField>
+
+<ResponseField name="issues" type="object[]" required>
+  Any validation issues found in the keybindings file after writing.
+</ResponseField>
+
+---
+
+## server.subscribeLifecycle
+
+**Streaming.** Subscribe to server lifecycle events. The server emits a `welcome` event immediately, followed by `ready` when initialization is complete, and `maintenance` events during background maintenance tasks.
+
+### Parameters
+
+No parameters required.
+
+### Stream items (`ServerLifecycleStreamEvent`)
+
+<ResponseField name="type" type="string" required>One of: `"welcome"`, `"ready"`, `"maintenance"`.</ResponseField>
+<ResponseField name="payload" type="object" required>
+  <Expandable title="payload variants">
+    **`welcome`**: `{ cwd, homeDir?, projectName, bootstrapProjectId?, bootstrapThreadId? }`
+
+    **`ready`**: `{ at: string }` — ISO 8601 timestamp when the server became ready.
+
+    **`maintenance`**: `{ task: "thread-retention", state: "started" | "progress" | "compacting" | "completed" | "failed", at, deletedCount?, purgedCount?, totalCount?, freePageCount?, error? }`
+  </Expandable>
+</ResponseField>
+
+---
+
+## server.subscribeConfig
+
+**Streaming.** Subscribe to server configuration changes. The server emits a `snapshot` first with the full config, then streams incremental update events.
+
+### Parameters
+
+No parameters required.
+
+### Stream items (`ServerConfigStreamEvent`)
+
+| `type` | Description |
+|---|---|
+| `snapshot` | Full `ServerConfig` in `config` field — emitted once on subscribe. |
+| `configUpdated` | `payload: { issues, providers }` — config issues or provider statuses changed. |
+| `providerStatuses` | `payload: { providers }` — provider health refreshed. |
+| `settingsUpdated` | `payload: { settings }` — settings changed. |
+
+---
+
+## server.subscribeProviderStatuses
+
+**Streaming.** Subscribe to provider status updates. Each stream item contains the full updated `providers` array.
+
+### Parameters
+
+No parameters required.
+
+### Stream items
+
+<ResponseField name="providers" type="object[]" required>
+  Updated `ServerProviderStatus` array.
+</ResponseField>
+
+---
+
+## server.subscribeSettings
+
+**Streaming.** Subscribe to settings changes. Emits a current snapshot first, then emits whenever settings are updated.
+
+### Parameters
+
+No parameters required.
+
+### Stream items
+
+<ResponseField name="settings" type="object" required>
+  Current `ServerSettings` object.
+</ResponseField>
+
+---
+
+## provider.getComposerCapabilities
+
+Retrieve what capabilities a provider's composer supports (e.g. streaming, file attachments, skills).
+
+### Parameters
+
+<ParamField body="provider" type="string" required>
+  Provider kind.
+</ParamField>
+
+### Response
+
+Returns a `ProviderComposerCapabilities` object describing the provider's feature set.
+
+---
+
+## provider.compactThread
+
+Compact a thread's conversation history to reduce token usage on the next turn.
+
+### Parameters
+
+<ParamField body="threadId" type="string" required>
+  Thread to compact.
+</ParamField>
+
+### Response
+
+Returns void on success.
+
+---
+
+## provider.listCommands
+
+List available slash commands for a provider.
+
+### Parameters
+
+<ParamField body="provider" type="string" required />
+<ParamField body="cwd" type="string" required />
+
+### Response
+
+Returns a `ProviderListCommandsResult` with an array of command definitions.
+
+---
+
+## provider.listSkills
+
+List available skills (tools/capabilities) for a provider.
+
+### Parameters
+
+<ParamField body="provider" type="string" required />
+<ParamField body="cwd" type="string" required />
+
+### Response
+
+Returns a `ProviderListSkillsResult` with an array of skill definitions.
+
+---
+
+## provider.listPlugins
+
+List available plugins for a provider.
+
+### Parameters
+
+<ParamField body="provider" type="string" required />
+<ParamField body="cwd" type="string" required />
+
+### Response
+
+Returns a `ProviderListPluginsResult` with an array of plugin identifiers and metadata.
+
+---
+
+## provider.readPlugin
+
+Read the content or configuration of a specific plugin.
+
+### Parameters
+
+<ParamField body="provider" type="string" required />
+<ParamField body="cwd" type="string" required />
+<ParamField body="pluginId" type="string" required />
+
+### Response
+
+Returns a `ProviderReadPluginResult` with the plugin definition.
+
+---
+
+## provider.listModels
+
+List available models for a provider.
+
+### Parameters
+
+<ParamField body="provider" type="string" required />
+<ParamField body="cwd" type="string" required />
+
+### Response
+
+Returns a `ProviderListModelsResult` with an array of model identifiers and metadata.
+
+---
+
+## provider.listAgents
+
+List available agents for a provider.
+
+### Parameters
+
+<ParamField body="provider" type="string" required />
+<ParamField body="cwd" type="string" required />
+
+### Response
+
+Returns a `ProviderListAgentsResult` with an array of agent definitions.
+
+---
+
+## Workspace methods
+
+These methods provide file and directory access within project workspaces.
+
+### projects.listDirectories
+
+List directories within a project's workspace.
+
+<ParamField body="projectId" type="string" required />
+<ParamField body="path" type="string">Subdirectory path relative to the workspace root.</ParamField>
+
+Returns a `ProjectListDirectoriesResult` with an array of directory entries.
+
+---
+
+### projects.searchEntries
+
+Search for files and directories within a project using a query string.
+
+<ParamField body="projectId" type="string" required />
+<ParamField body="query" type="string" required />
+
+Returns a `ProjectSearchEntriesResult` with matching entries.
+
+---
+
+### projects.searchLocalEntries
+
+Search for files and directories using the local filesystem index.
+
+<ParamField body="projectId" type="string" required />
+<ParamField body="query" type="string" required />
+
+Returns a `ProjectSearchLocalEntriesResult` with matching entries.
+
+---
+
+### projects.writeFile
+
+Write content to a file within a project workspace.
+
+<ParamField body="projectId" type="string" required />
+<ParamField body="path" type="string" required>File path relative to the workspace root.</ParamField>
+<ParamField body="content" type="string" required />
+
+Returns a `ProjectWriteFileResult` confirming the write.
+
+---
+
+### filesystem.browse
+
+Browse the server filesystem at a given path.
+
+<ParamField body="path" type="string" required>
+  Absolute path to browse.
+</ParamField>
+
+Returns a `FilesystemBrowseResult` with directory entries and metadata.
+
+---
+
+### shell.openInEditor
+
+Open a file or directory in the user's configured editor.
+
+<ParamField body="path" type="string" required>
+  Absolute path to open.
+</ParamField>
+
+<ParamField body="editorId" type="string">
+  Specific editor to use. If omitted, the default configured editor is used.
+</ParamField>
+
+Returns void on success.

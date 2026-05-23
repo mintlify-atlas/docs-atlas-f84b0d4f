@@ -1,0 +1,128 @@
+---
+title: "Providers: all supported AI coding agents in DP Code"
+description: "DP Code supports Codex, Claude Code, Gemini, Grok, Kilo, OpenCode, Cursor, and Pi. Learn how each one connects and how to configure models and paths."
+keywords: ["providers", "codex", "claude", "gemini", "grok", "kilo", "opencode", "cursor", "models"]
+---
+
+DP Code is a GUI layer that wraps AI coding agents. Each agent you connect is called a **provider**. The server launches a provider's CLI binary as a subprocess and communicates with it over the Codex app-server protocol (JSON-RPC over stdio), then streams structured events to the browser through a WebSocket push channel. You configure which providers are active and where their binaries live in **Settings → Providers**.
+
+## Supported providers
+
+<CardGroup cols={2}>
+  <Card title="Codex" icon="openai">
+    OpenAI's Codex CLI agent. The default provider. Communicates via the Codex app-server JSON-RPC protocol. Requires the `codex` binary on your PATH.
+  </Card>
+  <Card title="Claude Code" icon="robot">
+    Anthropic's Claude Code CLI agent (`claude` binary). Supports extended thinking via `maxThinkingTokens` and custom launch arguments.
+  </Card>
+  <Card title="Gemini" icon="google">
+    Google's Gemini CLI agent (`gemini` binary). Connects via the same JSON-RPC subprocess protocol.
+  </Card>
+  <Card title="Grok" icon="x-twitter">
+    xAI's Grok CLI agent (`grok` binary). Connects via the standard subprocess protocol.
+  </Card>
+  <Card title="Kilo Code" icon="code">
+    Kilo Code agent (`kilo` binary). Supports an optional remote server URL and server password for connecting to a shared Kilo Code server.
+  </Card>
+  <Card title="OpenCode" icon="terminal">
+    OpenCode CLI agent (`opencode` binary). Supports an optional remote server URL and password, useful for running OpenCode server-side.
+  </Card>
+  <Card title="Cursor" icon="cursor">
+    Cursor's agent binary (`cursor-agent`). Supports a custom API endpoint for enterprise or self-hosted Cursor configurations.
+  </Card>
+  <Card title="Pi" icon="circle-half-stroke">
+    Pi agent (`pi` binary). Supports a custom agent directory path for loading agent configuration from a non-default location.
+  </Card>
+</CardGroup>
+
+## How providers connect
+
+Every provider runs as a child process spawned by the DP Code server. The server communicates with the process using the **Codex app-server protocol**: structured JSON-RPC messages exchanged over the process's stdin and stdout. When a turn starts, the server sends the user message and streams back provider events (text deltas, tool calls, approval requests, session status changes) in real time.
+
+```
+Browser  ──WebSocket──  DP Code Server  ──stdio/JSON-RPC──  Provider CLI
+```
+
+The server maintains one session per active thread. When you resume a thread, the server restarts the provider process and re-attaches to its state.
+
+## Provider settings
+
+Each provider exposes a shared set of settings plus its own provider-specific options.
+
+### Common settings (all providers)
+
+| Setting | Description |
+|---|---|
+| **Enabled** | Toggle the provider on or off. Disabled providers cannot be selected for new threads. |
+| **Binary path** | Path to the provider's CLI binary. Leave blank to use the system PATH default. |
+| **Custom models** | A list of additional model names to make available in the model picker, beyond the ones the provider reports at runtime. |
+
+### Provider-specific settings
+
+<AccordionGroup>
+  <Accordion title="Codex">
+    | Setting | Default | Description |
+    |---|---|---|
+    | Binary path | `codex` | Path to the Codex CLI binary. |
+    | Home path | _(empty)_ | Override the Codex home directory used for auth and state storage. |
+  </Accordion>
+  <Accordion title="Claude Code">
+    | Setting | Default | Description |
+    |---|---|---|
+    | Binary path | `claude` | Path to the Claude Code CLI binary. |
+    | Launch args | _(empty)_ | Extra command-line arguments passed when starting the Claude process. |
+  </Accordion>
+  <Accordion title="Cursor">
+    | Setting | Default | Description |
+    |---|---|---|
+    | Binary path | `cursor-agent` | Path to the Cursor agent binary. |
+    | API endpoint | _(empty)_ | Custom API endpoint URL for enterprise or self-hosted Cursor. |
+  </Accordion>
+  <Accordion title="Gemini">
+    | Setting | Default | Description |
+    |---|---|---|
+    | Binary path | `gemini` | Path to the Gemini CLI binary. |
+  </Accordion>
+  <Accordion title="Grok">
+    | Setting | Default | Description |
+    |---|---|---|
+    | Binary path | `grok` | Path to the Grok CLI binary. |
+  </Accordion>
+  <Accordion title="Kilo Code">
+    | Setting | Default | Description |
+    |---|---|---|
+    | Binary path | `kilo` | Path to the Kilo Code CLI binary. |
+    | Server URL | _(empty)_ | URL of a remote Kilo Code server to connect to instead of spawning a local process. |
+    | Server password | _(empty)_ | Authentication password for the remote server. |
+  </Accordion>
+  <Accordion title="OpenCode">
+    | Setting | Default | Description |
+    |---|---|---|
+    | Binary path | `opencode` | Path to the OpenCode CLI binary. |
+    | Server URL | _(empty)_ | URL of a remote OpenCode server. |
+    | Server password | _(empty)_ | Authentication password for the remote server. |
+  </Accordion>
+  <Accordion title="Pi">
+    | Setting | Default | Description |
+    |---|---|---|
+    | Binary path | `pi` | Path to the Pi agent binary. |
+    | Agent directory | _(empty)_ | Directory from which the Pi agent loads its configuration. |
+  </Accordion>
+</AccordionGroup>
+
+## Model selection
+
+When you create a thread or start a turn, you select a model from the provider's model list. DP Code populates the picker in two ways:
+
+- **Runtime model list**: if the provider supports it, DP Code queries the running binary for available models.
+- **Custom models**: any names you add under a provider's **Custom models** setting appear in the picker alongside the runtime list.
+
+You can set a **default model** at the project level in the project settings. Individual threads can override this default on creation or per-turn.
+
+## Provider health status
+
+DP Code checks the install and auth status of each enabled provider at startup and on demand. A status badge next to each provider in **Settings → Providers** shows whether the binary is found, authenticated, and ready to accept sessions.
+
+<Tip>
+  If a provider shows an error status, run the provider's own CLI tool (for example `codex auth` or `claude doctor`) to diagnose the issue before starting a new thread in DP Code.
+</Tip>
